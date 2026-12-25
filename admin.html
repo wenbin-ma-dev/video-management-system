@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161823">
+<meta name="description" content="映集后台管理 · 上传、查看与删除视频。">
+<link rel="icon" href="data:,">
+<title>内容控制台 · 映集</title>
+<style>
+  :root {
+    --bg: #161823;
+    --bg-deep: #10121a;
+    --surface: #1d1f2b;
+    --surface-2: #232532;
+    --card: #222430;
+    --text: #f5f6fa;
+    --muted: #9ca2b6;
+    --faint: #6f758b;
+    --accent: #fe2c55;
+    --accent-2: #25f4ee;
+    --border: rgba(255, 255, 255, .08);
+    --border-strong: rgba(255, 255, 255, .15);
+    --shadow: 0 24px 70px rgba(0, 0, 0, .45);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    color: var(--text);
+    background:
+      radial-gradient(1000px 680px at 8% -12%, rgba(254, 44, 85, .16), transparent 62%),
+      radial-gradient(880px 620px at 96% -4%, rgba(37, 244, 238, .1), transparent 58%),
+      linear-gradient(180deg, #161823 0%, #141621 56%, #10121a 100%);
+    font-family: "Inter", "SF Pro Display", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .55;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .026) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .026) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(circle at 50% 0%, #000 0%, transparent 74%);
+    -webkit-mask-image: radial-gradient(circle at 50% 0%, #000 0%, transparent 74%);
+  }
+
+  a { color: inherit; text-decoration: none; }
+  button, input { font: inherit; }
+  button { border: 0; color: inherit; background: none; cursor: pointer; }
+  button:disabled { cursor: wait; opacity: .62; }
+  svg { display: block; }
+  ::selection { background: var(--accent); color: #fff; }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 3px;
+  }
+
+  .site-header, .page, .site-footer { position: relative; z-index: 1; }
+
+  /* ============================== 导航 ============================== */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    border-bottom: 1px solid transparent;
+    background: rgba(22, 24, 35, .74);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    transition: background .25s ease, border-color .25s ease;
+  }
+  .site-header.scrolled { border-color: var(--border); background: rgba(22, 24, 35, .94); }
+
+  .header-inner {
+    max-width: 1440px;
+    min-height: 74px;
+    margin: 0 auto;
+    padding: 12px clamp(16px, 3vw, 40px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+  }
+
+  .brand { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent), #ff6d8b 48%, var(--accent-2));
+    box-shadow: 0 10px 34px rgba(254, 44, 85, .3), inset 0 1px 0 rgba(255, 255, 255, .4);
+  }
+  .brand-mark::after {
+    content: "";
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    top: -12px;
+    right: -9px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .35);
+    filter: blur(9px);
+  }
+  .brand-mark svg { position: relative; z-index: 1; width: 18px; height: 18px; margin-left: 2px; fill: #fff; }
+  .brand-text { display: flex; flex-direction: column; gap: 1px; }
+  .brand-text strong { font-size: 18px; line-height: 1.2; letter-spacing: .13em; }
+  .brand-text small { color: var(--muted); font-size: 8px; letter-spacing: .24em; }
+
+  .header-nav { display: flex; align-items: center; gap: 5px; }
+  .nav-link {
+    min-height: 36px;
+    padding: 0 13px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9px;
+    color: var(--muted);
+    font-size: 12px;
+    transition: color .2s ease, background .2s ease;
+  }
+  .nav-link:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+  .nav-link.active { color: #fff; background: rgba(254, 44, 85, .14); }
+
+  /* ============================== 页面头部 ============================== */
+  .page {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 46px clamp(16px, 3vw, 40px) 66px;
+  }
+
+  .admin-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 34px;
+    margin-bottom: 30px;
+  }
+
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 14px;
+    color: #c7cad7;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .2em;
+  }
+  .eyebrow-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-2);
+    box-shadow: 0 0 13px rgba(37, 244, 238, .95);
+    animation: pulseDot 2.2s ease-in-out infinite;
+  }
+
+  .admin-head h1 {
+    margin: 0;
+    font-size: clamp(36px, 4.8vw, 64px);
+    line-height: .98;
+    letter-spacing: -.055em;
+    font-weight: 900;
+  }
+  .gradient-text {
+    background: linear-gradient(100deg, #ff3b62 4%, #ff9ab0 42%, #25f4ee 96%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .admin-sub {
+    max-width: 620px;
+    margin: 17px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.75;
+  }
+
+  .stats { display: flex; gap: 10px; flex: 0 0 auto; }
+  .stat {
+    min-width: 132px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .02));
+  }
+  .stat span { display: block; color: var(--faint); font-size: 9px; letter-spacing: .1em; }
+  .stat strong {
+    display: block;
+    margin-top: 6px;
+    color: var(--text);
+    font-size: 24px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat strong.status-ok { color: var(--accent-2); }
+  .stat strong.status-bad { color: #ff7994; }
+
+  /* ============================== 主体布局 ============================== */
+  .admin-grid {
+    display: grid;
+    grid-template-columns: 390px minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+
+  .panel {
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background:
+      radial-gradient(320px 210px at 100% 0%, rgba(254, 44, 85, .08), transparent 68%),
+      linear-gradient(145deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .018));
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .2);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .form-panel { position: sticky; top: 98px; padding: 24px; }
+  .list-panel { padding: 24px; min-width: 0; }
+
+  .panel-kicker {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--accent-2);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .2em;
+  }
+  .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .panel-head h2 { margin: 0; font-size: 21px; letter-spacing: -.03em; }
+  .panel-head p { margin: 7px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+
+  .list-head-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+  .count-chip {
+    padding: 5px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--faint);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .text-btn {
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 10px;
+    transition: color .2s ease, border-color .2s ease, background .2s ease;
+  }
+  .text-btn:hover { color: #fff; border-color: var(--border-strong); background: rgba(255, 255, 255, .055); }
+
+  /* ============================== 表单 ============================== */
+  .upload-form { margin-top: 22px; }
+  .field { margin-bottom: 15px; }
+  .field label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    color: #dfe1e9;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .field label span { color: var(--faint); font-size: 9px; font-weight: 400; letter-spacing: .06em; }
+  .field input,
+  .field select,
+  .field textarea {
+    width: 100%;
+    height: 45px;
+    padding: 0 13px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    outline: 0;
+    background: rgba(255, 255, 255, .045);
+    color: var(--text);
+    font-size: 13px;
+    transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+  }
+  .field select { appearance: auto; cursor: pointer; }
+  .field select option { background: #1d1f2b; color: var(--text); }
+  .field textarea {
+    height: auto;
+    min-height: 72px;
+    padding: 10px 13px;
+    line-height: 1.6;
+    resize: vertical;
+  }
+  .field input:focus-visible,
+  .field select:focus-visible,
+  .field textarea:focus-visible { outline: none; }
+  .field input::placeholder,
+  .field textarea::placeholder { color: #666c81; }
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus {
+    border-color: rgba(254, 44, 85, .5);
+    background: rgba(255, 255, 255, .065);
+    box-shadow: 0 0 0 4px rgba(254, 44, 85, .08);
+  }
+  .field small { display: block; margin-top: 6px; color: var(--faint); font-size: 10px; line-height: 1.5; }
+
+  .tag-field { margin-bottom: 15px; }
+  .tag-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    color: #dfe1e9;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .tag-head small { color: var(--faint); font-size: 9px; font-weight: 400; }
+  .tag-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    max-height: 190px;
+    overflow: auto;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .025);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, .16) transparent;
+  }
+  .tag-placeholder { color: var(--faint); font-size: 11px; line-height: 1.6; }
+  .tag-check { position: relative; display: inline-flex; }
+  .tag-check input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .tag-check span {
+    position: relative;
+    display: inline-block;
+    max-width: 142px;
+    padding: 7px 10px 7px 27px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .035);
+    color: var(--muted);
+    font-size: 10px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    transition: color .2s ease, background .2s ease, border-color .2s ease;
+  }
+  .tag-check span::before {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    margin-top: -5.5px;
+    border: 1px solid rgba(255, 255, 255, .3);
+    border-radius: 3px;
+    background: rgba(0, 0, 0, .12);
+    transition: background .2s ease, border-color .2s ease;
+  }
+  .tag-check span:hover { color: #fff; border-color: var(--border-strong); }
+  .tag-check input:checked + span {
+    color: #fff;
+    border-color: rgba(254, 44, 85, .5);
+    background: rgba(254, 44, 85, .17);
+  }
+  .tag-check input:checked + span::before { border-color: var(--accent); background: var(--accent); }
+  .tag-check input:checked + span::after {
+    content: "✓";
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-52%);
+    color: #fff;
+    font-size: 8px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .tag-check input:focus-visible + span { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+  .tag-notice {
+    margin: 8px 0 0;
+    color: #ff9bb0;
+    font-size: 10px;
+    line-height: 1.6;
+  }
+  .tag-notice button {
+    margin-left: 4px;
+    color: var(--accent-2);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-size: inherit;
+  }
+
+  .form-error {
+    margin: 4px 0 13px;
+    padding: 10px 12px;
+    border: 1px solid rgba(254, 44, 85, .25);
+    border-radius: 9px;
+    background: rgba(254, 44, 85, .08);
+    color: #ff9aaf;
+    font-size: 11px;
+    line-height: 1.6;
+    word-break: break-word;
+  }
+
+  .btn-upload {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, var(--accent), #ff5578);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 10px 28px rgba(254, 44, 85, .27);
+    transition: transform .2s ease, filter .2s ease, opacity .2s ease;
+  }
+  .btn-upload:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }
+  .btn-upload:disabled { box-shadow: none; }
+
+  .spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid rgba(255, 255, 255, .28);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .75s linear infinite;
+  }
+
+  /* ============================== 列表 ============================== */
+  .list-body { margin-top: 20px; }
+
+  .list-loading {
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--faint);
+    font-size: 11px;
+  }
+  .loader-ring {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 50%;
+  }
+  .loader-ring::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border: 2px solid transparent;
+    border-top-color: var(--accent);
+    border-right-color: var(--accent-2);
+    border-radius: 50%;
+    animation: spin .9s linear infinite;
+  }
+
+  .list-error {
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 28px;
+    text-align: center;
+    border: 1px dashed rgba(254, 44, 85, .25);
+    border-radius: 14px;
+    background: rgba(254, 44, 85, .035);
+  }
+  .list-error h3 { margin: 0; font-size: 18px; }
+  .list-error p { max-width: 430px; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.65; word-break: break-word; }
+  .list-error .text-btn { margin-top: 8px; }
+
+  .empty-list {
+    min-height: 260px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    text-align: center;
+  }
+  .empty-icon {
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .035);
+  }
+  .empty-icon svg { width: 25px; height: 25px; color: var(--faint); }
+  .empty-icon path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .empty-list h3 { margin: 6px 0 0; font-size: 19px; }
+  .empty-list p { max-width: 360px; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, .16) transparent;
+  }
+  table { width: 100%; min-width: 780px; border-collapse: collapse; }
+  thead { background: rgba(255, 255, 255, .025); }
+  th {
+    padding: 11px 13px;
+    color: var(--faint);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-align: left;
+    white-space: nowrap;
+  }
+  td { padding: 12px 13px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; vertical-align: middle; }
+  tr:hover td { background: rgba(255, 255, 255, .018); }
+  .cell-id { width: 54px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .cell-title { min-width: 250px; }
+  .cell-title a { display: block; max-width: 390px; overflow: hidden; color: #f0f1f5; font-size: 12px; font-weight: 600; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+  .cell-title a:hover { color: #fff; text-decoration: underline; text-decoration-color: rgba(254, 44, 85, .55); text-underline-offset: 3px; }
+  .cell-sub { display: block; max-width: 390px; margin-top: 3px; overflow: hidden; color: var(--faint); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+  .cell-tags { max-width: 260px; }
+  .cell-uploader { width: 96px; color: #c7cad7; white-space: nowrap; }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 4px; }
+  .mini-tag {
+    max-width: 104px;
+    padding: 3px 6px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, .03);
+    color: var(--muted);
+    font-size: 9px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cell-actions { width: 82px; text-align: right; }
+
+  .btn-delete {
+    min-height: 30px;
+    padding: 0 11px;
+    border: 1px solid rgba(254, 44, 85, .24);
+    border-radius: 7px;
+    color: #ff8da4;
+    background: rgba(254, 44, 85, .06);
+    font-size: 10px;
+    transition: color .2s ease, background .2s ease, border-color .2s ease;
+  }
+  .btn-delete:hover:not(:disabled) { color: #fff; border-color: rgba(254, 44, 85, .5); background: rgba(254, 44, 85, .17); }
+
+  .list-footer { display: flex; justify-content: center; padding-top: 16px; }
+  .load-more {
+    min-height: 34px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 10px;
+    transition: color .2s ease, border-color .2s ease, background .2s ease;
+  }
+  .load-more:hover:not(:disabled) { color: #fff; border-color: var(--border-strong); background: rgba(255, 255, 255, .055); }
+
+  /* ============================== Toast / 页脚 ============================== */
+  .toast-root {
+    position: fixed;
+    top: 88px;
+    right: 18px;
+    z-index: 100;
+    width: min(360px, calc(100vw - 36px));
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    pointer-events: none;
+  }
+  .toast {
+    padding: 13px 15px;
+    border: 1px solid var(--border-strong);
+    border-radius: 11px;
+    background: rgba(31, 33, 45, .97);
+    color: #e8e9ef;
+    box-shadow: 0 16px 44px rgba(0, 0, 0, .38);
+    font-size: 12px;
+    line-height: 1.55;
+    animation: toastIn .22s ease both;
+  }
+  .toast::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 9px;
+    border-radius: 50%;
+    background: var(--accent-2);
+    box-shadow: 0 0 8px rgba(37, 244, 238, .6);
+    vertical-align: 1px;
+  }
+  .toast--success::before { background: #28e7a4; box-shadow: 0 0 8px rgba(40, 231, 164, .6); }
+  .toast--warn { border-color: rgba(254, 44, 85, .3); }
+  .toast--warn::before { background: var(--accent); box-shadow: 0 0 8px rgba(254, 44, 85, .65); }
+
+  .site-footer {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 24px clamp(16px, 3vw, 40px) 36px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--faint);
+    font-size: 10px;
+  }
+  .site-footer strong { color: #b9bdca; font-weight: 600; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .45; transform: scale(.78); }
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+
+  @media (max-width: 1120px) {
+    .admin-grid { grid-template-columns: 350px minmax(0, 1fr); }
+    .form-panel { padding: 20px; }
+    .list-panel { padding: 20px; }
+  }
+
+  @media (max-width: 940px) {
+    .admin-head { align-items: flex-start; flex-direction: column; gap: 20px; }
+    .stats { width: 100%; }
+    .stat { flex: 1; }
+    .admin-grid { grid-template-columns: 1fr; }
+    .form-panel { position: static; }
+  }
+
+  @media (max-width: 640px) {
+    .brand-text small { display: none; }
+    .header-nav { gap: 2px; }
+    .nav-link { padding: 0 9px; font-size: 11px; }
+    .page { padding-top: 32px; }
+    .admin-head h1 { font-size: clamp(36px, 12vw, 52px); }
+    .stats { flex-wrap: wrap; }
+    .stat { min-width: 100px; }
+    .list-panel { padding: 17px; }
+    .form-panel { padding: 18px; }
+    .list-head-actions { gap: 6px; }
+    .site-footer { flex-direction: column; gap: 7px; }
+    .toast-root { top: 126px; }
+
+    /* 移动端把表格行变成卡片，避免“操作”列被横向滚动藏起来。 */
+    .table-wrap { overflow: visible; border: 0; border-radius: 0; }
+    table, tbody, tr, td { display: block; width: 100%; }
+    table { min-width: 0; }
+    thead { display: none; }
+    tr {
+      position: relative;
+      margin-bottom: 10px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .025);
+    }
+    tr:last-child { margin-bottom: 0; }
+    td { padding: 0; border-top: 0; }
+    tr:hover td { background: transparent; }
+    .cell-id { width: auto; color: var(--faint); font-size: 9px; letter-spacing: .08em; }
+    .cell-title { min-width: 0; margin-top: 5px; padding-right: 68px; }
+    .cell-title a { max-width: 100%; white-space: normal; line-height: 1.45; }
+    .cell-sub { max-width: 100%; }
+    .cell-tags { max-width: none; margin-top: 9px; }
+    .cell-uploader { width: auto; margin-top: 7px; }
+    .cell-actions { position: absolute; top: 10px; right: 10px; width: auto; text-align: right; }
+    .btn-delete { min-height: 28px; }
+  }
+
+  @media (max-width: 430px) {
+    .brand-text strong { font-size: 16px; }
+    .brand-mark { width: 38px; height: 38px; flex-basis: 38px; border-radius: 12px; }
+    .header-inner { min-height: 66px; }
+    .page { padding-left: 12px; padding-right: 12px; }
+    .stat { min-width: 0; padding: 12px; }
+    .stat strong { font-size: 21px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header" id="siteHeader">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="映集首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M8 5.14v13.72c0 .8.87 1.3 1.55.88l10.02-6.86a1.05 1.05 0 0 0 0-1.76L9.55 4.26A1.05 1.05 0 0 0 8 5.14Z"/></svg>
+      </span>
+      <span class="brand-text"><strong>映集</strong><small>YINGJI · STUDIO</small></span>
+    </a>
+    <nav class="header-nav" aria-label="主导航">
+      <a class="nav-link" href="/">发现</a>
+      <a class="nav-link active" href="/admin.html" aria-current="page">后台</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <section class="admin-head">
+    <div>
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> STUDIO / 内容管理</p>
+      <h1>内容<span class="gradient-text">控制台</span></h1>
+      <p class="admin-sub">上传新视频、查看内容库、删除失效条目。所有写操作都有二次确认与按钮锁定，避免误操作和重复插入。</p>
+    </div>
+    <div class="stats" aria-label="数据概览">
+      <div class="stat"><span>视频总数</span><strong id="statVideos">—</strong></div>
+      <div class="stat"><span>标签数量</span><strong id="statTags">—</strong></div>
+      <div class="stat"><span>接口状态</span><strong id="statStatus">检测中</strong></div>
+    </div>
+  </section>
+
+  <div class="admin-grid">
+    <section class="panel form-panel" aria-labelledby="formTitle">
+      <span class="panel-kicker">NEW UPLOAD</span>
+      <div class="panel-head">
+        <div>
+          <h2 id="formTitle">添加视频</h2>
+          <p>填写标题、播放地址等信息；时长、简介可留空，标签可多选。</p>
+        </div>
+      </div>
+
+      <form class="upload-form" id="uploadForm" novalidate>
+        <div class="field">
+          <label for="videoTitle">标题 <span>必填 · 最多 200 字</span></label>
+          <input id="videoTitle" name="title" type="text" maxlength="200" placeholder="给视频起个吸引人的标题" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="videoUrl">视频地址 <span>必填 · http/https</span></label>
+          <input id="videoUrl" name="url" type="url" maxlength="1000" placeholder="https://example.com/video.mp4" autocomplete="off" spellcheck="false">
+          <small>支持视频直链、可播放的网页地址，或站内地址（如 /videos/sample_flower.mp4）。</small>
+        </div>
+
+        <div class="field">
+          <label for="videoDuration">视频时长（秒） <span>可选 · 默认 0</span></label>
+          <input id="videoDuration" name="duration" type="number" min="0" max="864000" step="1" inputmode="numeric" placeholder="例如 120（表示 2 分钟）">
+        </div>
+
+        <div class="field">
+          <label for="videoUploader">上传者 <span>默认管理员</span></label>
+          <select id="videoUploader" name="uploader_id">
+            <option value="">正在加载用户…</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="videoDescription">视频简介 <span>可选 · 最多 2000 字</span></label>
+          <textarea id="videoDescription" name="description" maxlength="2000" rows="3" placeholder="简单介绍一下这条视频（可选）"></textarea>
+        </div>
+
+        <div class="tag-field">
+          <div class="tag-head">
+            <span>标签 <small>可多选 · 以逗号分隔保存</small></span>
+            <button class="text-btn" id="refreshTags" type="button">刷新</button>
+          </div>
+          <div class="tag-options" id="tagOptions" aria-live="polite">
+            <span class="tag-placeholder">正在加载标签…</span>
+          </div>
+          <p class="tag-notice" id="tagNotice" hidden></p>
+        </div>
+
+        <p class="form-error" id="formError" role="alert" hidden></p>
+
+        <button class="btn-upload" id="submitBtn" type="submit">
+          <span class="spinner" id="submitSpinner" aria-hidden="true" hidden></span>
+          <span id="submitLabel">上传视频</span>
+        </button>
+      </form>
+    </section>
+
+    <section class="panel list-panel" aria-labelledby="listTitle">
+      <div class="panel-head">
+        <div>
+          <span class="panel-kicker">LIBRARY</span>
+          <h2 id="listTitle">视频列表</h2>
+          <p>点击标题可打开播放页；删除操作会先进行二次确认。</p>
+        </div>
+        <div class="list-head-actions">
+          <span class="count-chip" id="listCount">加载中…</span>
+          <button class="text-btn" id="refreshBtn" type="button">刷新</button>
+        </div>
+      </div>
+
+      <div class="list-body">
+        <div class="list-loading" id="listLoading" role="status" aria-live="polite">
+          <div class="loader-ring" aria-hidden="true"></div>
+          <span>正在加载视频列表…</span>
+        </div>
+
+        <div class="list-error" id="listError" hidden>
+          <h3>加载失败，请检查后端服务</h3>
+          <p id="listErrorDetail">无法连接到 /api/videos，请确认后端已经启动。</p>
+          <button class="text-btn" id="retryList" type="button">重新加载</button>
+        </div>
+
+        <div class="empty-list" id="emptyList" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="3"></rect><path d="M10 9.5l5 2.5-5 2.5v-5Z"></path></svg>
+          </div>
+          <h3>暂无视频</h3>
+          <p>内容库里还没有视频，先从左侧上传第一个作品吧。</p>
+        </div>
+
+        <div class="table-wrap" id="tableWrap" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">视频</th>
+                <th scope="col">标签</th>
+                <th scope="col">上传者</th>
+                <th scope="col" style="text-align:right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="videoRows"></tbody>
+          </table>
+        </div>
+
+        <div class="list-footer" id="listFooter" hidden>
+          <button class="load-more" id="loadMoreBtn" type="button">加载更多</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <span><strong>映集 Studio</strong> · 内部内容管理</span>
+  <span>请勿将后台页面公开部署 · FastAPI · SQL Server</span>
+</footer>
+
+<div class="toast-root" id="toastRoot" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const API_BASE = "/api";
+  const PAGE_SIZE = 20;
+
+  const dom = {
+    header: document.getElementById("siteHeader"),
+    statVideos: document.getElementById("statVideos"),
+    statTags: document.getElementById("statTags"),
+    statStatus: document.getElementById("statStatus"),
+    uploadForm: document.getElementById("uploadForm"),
+    videoTitle: document.getElementById("videoTitle"),
+    videoUrl: document.getElementById("videoUrl"),
+    videoDuration: document.getElementById("videoDuration"),
+    videoUploader: document.getElementById("videoUploader"),
+    videoDescription: document.getElementById("videoDescription"),
+    tagOptions: document.getElementById("tagOptions"),
+    tagNotice: document.getElementById("tagNotice"),
+    refreshTags: document.getElementById("refreshTags"),
+    formError: document.getElementById("formError"),
+    submitBtn: document.getElementById("submitBtn"),
+    submitLabel: document.getElementById("submitLabel"),
+    submitSpinner: document.getElementById("submitSpinner"),
+    listCount: document.getElementById("listCount"),
+    refreshBtn: document.getElementById("refreshBtn"),
+    listLoading: document.getElementById("listLoading"),
+    listError: document.getElementById("listError"),
+    listErrorDetail: document.getElementById("listErrorDetail"),
+    retryList: document.getElementById("retryList"),
+    emptyList: document.getElementById("emptyList"),
+    tableWrap: document.getElementById("tableWrap"),
+    videoRows: document.getElementById("videoRows"),
+    listFooter: document.getElementById("listFooter"),
+    loadMoreBtn: document.getElementById("loadMoreBtn"),
+    toastRoot: document.getElementById("toastRoot")
+  };
+
+  const rowIds = new Set();
+  const deletingIds = new Set();
+
+  let isLoadingList = false;
+  let hasMore = true;
+  let nextOffset = 0;
+  let totalVideos = 0;
+  let listErrorState = false;
+  let listController = null;
+  let listSeq = 0;
+  let isSubmitting = false;
+  let tagCount = 0;
+  let defaultUploaderId = "";
+
+  function truncate(value, maxLength) {
+    const text = String(value || "");
+    return text.length > maxLength ? text.slice(0, maxLength - 1) + "…" : text;
+  }
+
+  function formatNumber(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return "0";
+    try {
+      return new Intl.NumberFormat("zh-CN").format(Math.max(0, Math.floor(number)));
+    } catch (error) {
+      return String(Math.max(0, Math.floor(number)));
+    }
+  }
+
+  function formatDuration(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    if (hours > 0) return hours + ":" + String(minutes).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+    if (minutes > 0) return minutes + ":" + String(secs).padStart(2, "0");
+    return total + " 秒";
+  }
+
+  function sourceHost(url) {
+    const raw = String(url || "");
+    if (raw.startsWith("/") && !raw.startsWith("//")) return "本地视频源";
+    try {
+      return new URL(raw, window.location.origin).hostname.replace(/^www\./i, "") || "视频源";
+    } catch (error) {
+      return "视频源";
+    }
+  }
+
+  function buildApiError(payload, status) {
+    if (payload) {
+      if (Array.isArray(payload.errors)) {
+        const fields = payload.errors.map((item) => {
+          const field = item && item.field ? item.field : "参数";
+          const message = item && item.message ? item.message : "无效";
+          return field + "：" + message;
+        }).join("；");
+        if (fields) return fields;
+      }
+      if (typeof payload.detail === "string") return payload.detail;
+    }
+    return "请求失败（HTTP " + status + "）";
+  }
+
+  function friendlyError(error) {
+    if (!navigator.onLine) return "网络已断开，请检查网络连接后重试。";
+    if (error && error.name === "TimeoutError") return "请求超过 15 秒未响应，请检查后端服务。";
+    if (error && error.status) return "后端返回 HTTP " + error.status + "：" + (error.message || "未知错误");
+    if (error && error.message) return "无法完成请求：" + error.message;
+    return "无法连接到后端服务。";
+  }
+
+  async function requestJSON(url, options = {}) {
+    const externalSignal = options.signal;
+    let signal = externalSignal;
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      const timeoutSignal = AbortSignal.timeout(15000);
+      if (!externalSignal) signal = timeoutSignal;
+      else if (typeof AbortSignal.any === "function") signal = AbortSignal.any([externalSignal, timeoutSignal]);
+    }
+
+    try {
+      const response = await fetch(url, { ...options, signal });
+      const contentType = response.headers.get("content-type") || "";
+      let payload = null;
+
+      if (contentType.toLowerCase().includes("json")) {
+        payload = await response.json();
+      } else {
+        const text = await response.text();
+        payload = text ? { detail: text.slice(0, 500) } : null;
+      }
+
+      if (!response.ok) {
+        const error = new Error(buildApiError(payload, response.status));
+        error.status = response.status;
+        error.payload = payload;
+        throw error;
+      }
+      return payload;
+    } catch (error) {
+      if (!(error && error.name === "AbortError" && externalSignal && externalSignal.aborted)) {
+        console.error("[API] " + String(options.method || "GET") + " " + url + " 请求失败", {
+          message: error && error.message,
+          name: error && error.name,
+          status: error && error.status,
+          payload: error && error.payload,
+          error
+        });
+      }
+      throw error;
+    }
+  }
+
+  function showToast(message, type = "info") {
+    const toast = document.createElement("div");
+    toast.className = "toast toast--" + type;
+    toast.setAttribute("role", "status");
+    toast.textContent = message;
+    dom.toastRoot.appendChild(toast);
+    while (dom.toastRoot.children.length > 4) dom.toastRoot.firstElementChild.remove();
+    window.setTimeout(() => toast.remove(), 3800);
+  }
+
+  function setStatus(ok) {
+    dom.statStatus.textContent = ok ? "正常" : "异常";
+    dom.statStatus.classList.toggle("status-ok", Boolean(ok));
+    dom.statStatus.classList.toggle("status-bad", !ok);
+  }
+
+  function showFormError(message) {
+    dom.formError.textContent = message;
+    dom.formError.hidden = false;
+  }
+
+  function clearFormError() {
+    dom.formError.textContent = "";
+    dom.formError.hidden = true;
+  }
+
+  function setSubmitBusy(busy) {
+    isSubmitting = busy;
+    dom.submitBtn.disabled = busy;
+    dom.submitSpinner.hidden = !busy;
+    dom.submitLabel.textContent = busy ? "上传中…" : "上传视频";
+  }
+
+  // ------------------------------ 标签 ------------------------------
+  function selectedTags() {
+    return Array.from(dom.tagOptions.querySelectorAll('input[type="checkbox"]:checked'))
+      .map((input) => input.value)
+      .filter(Boolean);
+  }
+
+  function renderTagOptions(tags) {
+    const selected = new Set(selectedTags());
+    dom.tagOptions.replaceChildren();
+
+    if (!tags.length) {
+      const placeholder = document.createElement("span");
+      placeholder.className = "tag-placeholder";
+      placeholder.textContent = "暂无标签，可以直接不选标签提交。";
+      dom.tagOptions.appendChild(placeholder);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    tags.forEach((tag) => {
+      const label = document.createElement("label");
+      label.className = "tag-check";
+
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = tag;
+      input.name = "tags";
+      input.checked = selected.has(tag);
+
+      const text = document.createElement("span");
+      text.textContent = "# " + tag;
+
+      label.appendChild(input);
+      label.appendChild(text);
+      fragment.appendChild(label);
+    });
+    dom.tagOptions.appendChild(fragment);
+  }
+
+  function showTagNotice(message, withRetry) {
+    dom.tagNotice.replaceChildren();
+    const text = document.createElement("span");
+    text.textContent = message;
+    dom.tagNotice.appendChild(text);
+
+    if (withRetry) {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "重试";
+      retry.addEventListener("click", loadTags);
+      dom.tagNotice.appendChild(retry);
+    }
+    dom.tagNotice.hidden = false;
+  }
+
+  async function loadTags() {
+    dom.refreshTags.disabled = true;
+    try {
+      const data = await requestJSON(API_BASE + "/tags");
+      const tags = Array.isArray(data && data.tags) ? data.tags : [];
+      const cleanTags = Array.from(new Set(tags
+        .filter((tag) => typeof tag === "string" && tag.trim())
+        .map((tag) => tag.trim())));
+
+      tagCount = cleanTags.length;
+      dom.statTags.textContent = formatNumber(tagCount);
+      renderTagOptions(cleanTags);
+      dom.tagNotice.hidden = true;
+
+      if (!cleanTags.length) {
+        showTagNotice("当前还没有标签，可以不选标签直接上传。", false);
+      }
+    } catch (error) {
+      console.error("[tags] 加载标签失败", error);
+      tagCount = 0;
+      dom.statTags.textContent = "—";
+      dom.tagNotice.hidden = true;
+      if (!dom.tagOptions.querySelector('input[type="checkbox"]')) {
+        dom.tagOptions.replaceChildren();
+        const placeholder = document.createElement("span");
+        placeholder.className = "tag-placeholder";
+        placeholder.textContent = "标签暂不可用，可以不选标签直接上传。";
+        dom.tagOptions.appendChild(placeholder);
+      }
+      showTagNotice("标签加载失败，已降级为可不选标签提交。", true);
+    } finally {
+      dom.refreshTags.disabled = false;
+    }
+  }
+
+  // ------------------------------ 上传者 ------------------------------
+  async function loadUsers() {
+    try {
+      const data = await requestJSON(API_BASE + "/users");
+      const list = Array.isArray(data && data.users) ? data.users : [];
+      const previous = dom.videoUploader.value;
+      dom.videoUploader.replaceChildren();
+
+      if (!list.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "暂无用户";
+        dom.videoUploader.appendChild(option);
+        defaultUploaderId = "";
+        return;
+      }
+
+      list.forEach((user) => {
+        const option = document.createElement("option");
+        option.value = String(user.id);
+        option.textContent = user.username + (user.role ? "（" + user.role + "）" : "");
+        dom.videoUploader.appendChild(option);
+      });
+
+      const preferred = list.find((user) => user.role === "admin") || list[0];
+      defaultUploaderId = preferred ? String(preferred.id) : "";
+      const keepPrevious = previous && list.some((user) => String(user.id) === previous);
+      dom.videoUploader.value = keepPrevious ? previous : defaultUploaderId;
+    } catch (error) {
+      console.error("[users] 加载上传者失败", error);
+      dom.videoUploader.replaceChildren();
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "使用默认上传者";
+      dom.videoUploader.appendChild(option);
+    }
+  }
+
+  // ------------------------------ 列表 ------------------------------
+  function setListLoading(loading) {
+    dom.listLoading.hidden = !loading;
+    if (loading) {
+      dom.listError.hidden = true;
+      dom.emptyList.hidden = true;
+      dom.tableWrap.hidden = true;
+      dom.listFooter.hidden = true;
+      dom.listCount.textContent = "加载中…";
+    }
+  }
+
+  function showListError(error) {
+    listErrorState = true;
+    dom.listErrorDetail.textContent = friendlyError(error);
+    dom.listError.hidden = false;
+    dom.listLoading.hidden = true;
+    dom.emptyList.hidden = true;
+    setStatus(false);
+  }
+
+  function updateListMeta() {
+    dom.listCount.textContent = formatNumber(totalVideos) + " 个视频";
+    dom.statVideos.textContent = formatNumber(totalVideos);
+    const hasRows = rowIds.size > 0;
+    dom.tableWrap.hidden = !hasRows;
+    dom.emptyList.hidden = hasRows || isLoadingList || listErrorState;
+    dom.listFooter.hidden = !hasRows || !hasMore || listErrorState || isLoadingList;
+    dom.loadMoreBtn.disabled = false;
+    dom.loadMoreBtn.textContent = "加载更多";
+  }
+
+  function createVideoRow(video) {
+    const id = video && video.id !== undefined && video.id !== null ? String(video.id) : "";
+    if (!id) return null;
+
+    const tr = document.createElement("tr");
+    tr.dataset.id = id;
+
+    const idCell = document.createElement("td");
+    idCell.className = "cell-id";
+    idCell.textContent = "#" + id;
+
+    const titleCell = document.createElement("td");
+    titleCell.className = "cell-title";
+    const titleLink = document.createElement("a");
+    titleLink.href = "/player.html?id=" + encodeURIComponent(id);
+    titleLink.textContent = (video.title && String(video.title).trim()) || "未命名视频";
+    const sub = document.createElement("span");
+    sub.className = "cell-sub";
+    sub.textContent = sourceHost(video.url) + " · " + formatDuration(video.duration) + " · " + truncate(video.url || "无地址", 70);
+    titleCell.appendChild(titleLink);
+    titleCell.appendChild(sub);
+
+    const tagsCell = document.createElement("td");
+    tagsCell.className = "cell-tags";
+    const tagsWrap = document.createElement("div");
+    tagsWrap.className = "tag-list";
+    const rawTag = typeof video.tag === "string" ? video.tag.trim() : "";
+    const tags = rawTag ? rawTag.split(",").map((tag) => tag.trim()).filter(Boolean) : [];
+    if (tags.length) {
+      tags.forEach((tag) => {
+        const chip = document.createElement("span");
+        chip.className = "mini-tag";
+        chip.textContent = "# " + tag;
+        tagsWrap.appendChild(chip);
+      });
+    } else {
+      const chip = document.createElement("span");
+      chip.className = "mini-tag";
+      chip.textContent = "未分类";
+      tagsWrap.appendChild(chip);
+    }
+    tagsCell.appendChild(tagsWrap);
+
+    const uploaderCell = document.createElement("td");
+    uploaderCell.className = "cell-uploader";
+    uploaderCell.textContent = (video.uploader && String(video.uploader).trim()) || "—";
+
+    const actionCell = document.createElement("td");
+    actionCell.className = "cell-actions";
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn-delete";
+    deleteBtn.dataset.deleteId = id;
+    deleteBtn.textContent = "删除";
+    actionCell.appendChild(deleteBtn);
+
+    tr.appendChild(idCell);
+    tr.appendChild(titleCell);
+    tr.appendChild(tagsCell);
+    tr.appendChild(uploaderCell);
+    tr.appendChild(actionCell);
+    return tr;
+  }
+
+  async function loadVideos(reset = false) {
+    if (isLoadingList && !reset) return;
+    if (!reset && (!hasMore || listErrorState)) return;
+
+    if (reset) {
+      if (listController) listController.abort();
+      listErrorState = false;
+      hasMore = true;
+      nextOffset = 0;
+      totalVideos = 0;
+      rowIds.clear();
+      dom.videoRows.replaceChildren();
+      dom.listError.hidden = true;
+      setListLoading(true);
+    } else {
+      dom.loadMoreBtn.disabled = true;
+      dom.loadMoreBtn.textContent = "加载中…";
+    }
+
+    const seq = ++listSeq;
+    const controller = new AbortController();
+    listController = controller;
+    isLoadingList = true;
+    const offset = reset ? 0 : nextOffset;
+
+    try {
+      const data = await requestJSON(
+        API_BASE + "/videos?offset=" + encodeURIComponent(String(offset)) + "&limit=" + PAGE_SIZE,
+        { signal: controller.signal }
+      );
+      if (seq !== listSeq) return;
+
+      const items = Array.isArray(data && data.items) ? data.items : [];
+      const fragment = document.createDocumentFragment();
+      items.forEach((video) => {
+        const id = video && video.id !== undefined && video.id !== null ? String(video.id) : "";
+        if (!id || rowIds.has(id)) return;
+        const row = createVideoRow(video);
+        if (!row) return;
+        rowIds.add(id);
+        fragment.appendChild(row);
+      });
+      dom.videoRows.appendChild(fragment);
+
+      const numericTotal = Number(data && data.total);
+      const serverTotal = Number.isFinite(numericTotal) && numericTotal >= 0
+        ? Math.floor(numericTotal)
+        : rowIds.size;
+      totalVideos = Math.max(serverTotal, rowIds.size);
+      nextOffset = offset + items.length;
+      const apiHasMore = data && typeof data.has_more === "boolean"
+        ? data.has_more
+        : nextOffset < totalVideos;
+      hasMore = Boolean(apiHasMore) && items.length > 0 && rowIds.size < totalVideos;
+      listErrorState = false;
+      dom.listError.hidden = true;
+      setStatus(true);
+      updateListMeta();
+    } catch (error) {
+      if (seq !== listSeq) return;
+      if (error && error.name === "AbortError") return;
+      console.error("[admin] 加载视频列表失败", error);
+      showListError(error);
+    } finally {
+      if (seq === listSeq) {
+        isLoadingList = false;
+        listController = null;
+        setListLoading(false);
+        updateListMeta();
+        if (!listErrorState && rowIds.size === 0 && !hasMore) {
+          dom.emptyList.hidden = false;
+          dom.tableWrap.hidden = true;
+          dom.listFooter.hidden = true;
+        }
+      }
+    }
+  }
+
+  // ------------------------------ 上传 ------------------------------
+  function validateUpload() {
+    const title = dom.videoTitle.value.trim();
+    const url = dom.videoUrl.value.trim();
+    const tags = selectedTags();
+    const tag = tags.join(",");
+    const durationRaw = dom.videoDuration.value.trim();
+    const description = dom.videoDescription.value.trim();
+    const uploaderValue = dom.videoUploader.value;
+
+    if (!title) {
+      showFormError("请填写视频标题。");
+      dom.videoTitle.focus();
+      return null;
+    }
+    if (title.length > 200) {
+      showFormError("标题不能超过 200 个字符。");
+      dom.videoTitle.focus();
+      return null;
+    }
+    if (!url) {
+      showFormError("请填写视频地址。");
+      dom.videoUrl.focus();
+      return null;
+    }
+    if (url.length > 1000 || /\s/.test(url)) {
+      showFormError("视频地址不合法，请填写不含空白的地址。");
+      dom.videoUrl.focus();
+      return null;
+    }
+
+    let urlValid = false;
+    if (url.startsWith("/") && !url.startsWith("//")) {
+      urlValid = url.indexOf("..") === -1 && url.indexOf("\\") === -1;
+    } else {
+      let parsed = null;
+      try {
+        parsed = new URL(url);
+      } catch (error) {
+        parsed = null;
+      }
+      urlValid = Boolean(parsed && (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname);
+    }
+    if (!urlValid) {
+      showFormError("视频地址必须是有效的 http(s):// 地址，或以 / 开头的站内地址（如 /videos/demo.mp4）。");
+      dom.videoUrl.focus();
+      return null;
+    }
+
+    let duration = 0;
+    if (durationRaw) {
+      if (!/^\d+$/.test(durationRaw)) {
+        showFormError("视频时长必须是不小于 0 的整数（单位：秒）。");
+        dom.videoDuration.focus();
+        return null;
+      }
+      duration = Number(durationRaw);
+      if (duration > 864000) {
+        showFormError("视频时长不能超过 864000 秒。");
+        dom.videoDuration.focus();
+        return null;
+      }
+    }
+    if (description.length > 2000) {
+      showFormError("视频简介不能超过 2000 个字符。");
+      dom.videoDescription.focus();
+      return null;
+    }
+
+    let uploaderId = null;
+    if (uploaderValue) {
+      const numericUploader = Number(uploaderValue);
+      if (!Number.isInteger(numericUploader) || numericUploader < 1) {
+        showFormError("上传者选择无效，请刷新页面后重试。");
+        return null;
+      }
+      uploaderId = numericUploader;
+    }
+
+    if (tag.length > 1000) {
+      showFormError("已选标签合计超过 1000 个字符，请少选几个。");
+      return null;
+    }
+
+    const payload = {
+      title,
+      url,
+      tag: tag || null,
+      duration,
+      description: description || null
+    };
+    if (uploaderId !== null) payload.uploader_id = uploaderId;
+    return payload;
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (isSubmitting) return;
+    clearFormError();
+
+    const payload = validateUpload();
+    if (!payload) return;
+
+    let success = false;
+    setSubmitBusy(true);
+
+    try {
+      await requestJSON(API_BASE + "/videos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      success = true;
+      dom.uploadForm.reset();
+      if (defaultUploaderId) dom.videoUploader.value = defaultUploaderId;
+      showToast("上传成功，视频已加入内容库", "success");
+    } catch (error) {
+      console.error("[admin] 上传视频失败", error);
+      showFormError("上传失败：" + friendlyError(error));
+    } finally {
+      setSubmitBusy(false);
+    }
+
+    if (success) {
+      await Promise.allSettled([
+        loadTags(),
+        loadVideos(true)
+      ]);
+    }
+  }
+
+  // ------------------------------ 删除 ------------------------------
+  async function deleteVideo(button) {
+    const id = button && button.dataset ? button.dataset.deleteId : "";
+    if (!id || deletingIds.has(id)) return;
+
+    if (!window.confirm("确定要删除该视频吗？")) return;
+
+    deletingIds.add(id);
+    button.disabled = true;
+    button.textContent = "删除中…";
+    button.setAttribute("aria-busy", "true");
+
+    try {
+      await requestJSON(API_BASE + "/videos/" + encodeURIComponent(id), { method: "DELETE" });
+      const row = Array.from(dom.videoRows.querySelectorAll("tr"))
+        .find((candidate) => candidate.dataset.id === id);
+      if (row) row.remove();
+      rowIds.delete(id);
+      totalVideos = Math.max(0, totalVideos - 1);
+      nextOffset = Math.max(0, nextOffset - 1);
+      updateListMeta();
+      showToast("删除成功", "success");
+      if (!rowIds.size && hasMore) loadVideos(false);
+      if (!rowIds.size && !hasMore) {
+        dom.emptyList.hidden = false;
+        dom.tableWrap.hidden = true;
+        dom.listFooter.hidden = true;
+      }
+    } catch (error) {
+      console.error("[admin] 删除视频失败", error);
+      showToast("删除失败：" + friendlyError(error), "warn");
+    } finally {
+      deletingIds.delete(id);
+      if (button.isConnected) {
+        button.disabled = false;
+        button.textContent = "删除";
+        button.removeAttribute("aria-busy");
+      }
+    }
+  }
+
+  // ------------------------------ 事件 / 初始化 ------------------------------
+  dom.uploadForm.addEventListener("submit", handleSubmit);
+  dom.refreshTags.addEventListener("click", loadTags);
+  dom.refreshBtn.addEventListener("click", () => loadVideos(true));
+  dom.retryList.addEventListener("click", () => {
+    listErrorState = false;
+    loadVideos(rowIds.size === 0);
+  });
+  dom.loadMoreBtn.addEventListener("click", () => loadVideos(false));
+
+  dom.videoRows.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-delete-id]");
+    if (button) deleteVideo(button);
+  });
+
+  [dom.videoTitle, dom.videoUrl].forEach((input) => {
+    input.addEventListener("input", () => {
+      if (!dom.formError.hidden) clearFormError();
+    });
+  });
+
+  window.addEventListener("scroll", () => {
+    dom.header.classList.toggle("scrolled", window.scrollY > 8);
+  }, { passive: true });
+
+  window.addEventListener("unhandledrejection", (event) => {
+    if (event.reason && event.reason.name === "AbortError") return;
+    console.error("[admin] 未处理异常", event.reason);
+    showToast("页面发生异常，请刷新后重试", "warn");
+  });
+
+  window.addEventListener("error", (event) => {
+    console.error("[admin] 前端运行异常", event.error || event.message);
+  });
+
+  loadTags();
+  loadUsers();
+  loadVideos(true);
+})();
+</script>
+</body>
+</html>

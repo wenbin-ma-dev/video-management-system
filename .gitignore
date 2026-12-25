@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.env
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.suo
+*.user
+
+# Local backups and course materials (not published)
+_original_backup/
+video_project/
+
+# Logs
+*.log

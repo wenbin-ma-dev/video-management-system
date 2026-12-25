@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161823">
+<meta name="description" content="映集播放页 · 沉浸式视频播放与详情。">
+<link rel="icon" href="data:,">
+<title>播放 · 映集</title>
+<style>
+  :root {
+    --bg: #161823;
+    --bg-deep: #10121a;
+    --surface: #1d1f2b;
+    --surface-2: #232532;
+    --card: #222430;
+    --text: #f5f6fa;
+    --muted: #9ca2b6;
+    --faint: #6f758b;
+    --accent: #fe2c55;
+    --accent-2: #25f4ee;
+    --border: rgba(255, 255, 255, .08);
+    --border-strong: rgba(255, 255, 255, .15);
+    --shadow: 0 26px 80px rgba(0, 0, 0, .5);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    color: var(--text);
+    background:
+      radial-gradient(1000px 680px at 8% -12%, rgba(254, 44, 85, .17), transparent 62%),
+      radial-gradient(860px 620px at 96% -4%, rgba(37, 244, 238, .11), transparent 58%),
+      linear-gradient(180deg, #161823 0%, #141621 56%, #10121a 100%);
+    font-family: "Inter", "SF Pro Display", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .55;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .026) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .026) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(circle at 50% 0%, #000 0%, transparent 74%);
+    -webkit-mask-image: radial-gradient(circle at 50% 0%, #000 0%, transparent 74%);
+  }
+
+  a { color: inherit; text-decoration: none; }
+  button, input { font: inherit; }
+  button { border: 0; color: inherit; background: none; cursor: pointer; }
+  button:disabled { cursor: wait; opacity: .6; }
+  svg { display: block; }
+  ::selection { background: var(--accent); color: #fff; }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 3px;
+  }
+
+  .site-header, .page, .site-footer { position: relative; z-index: 1; }
+
+  /* ============================== 导航 ============================== */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    border-bottom: 1px solid transparent;
+    background: rgba(22, 24, 35, .74);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    transition: background .25s ease, border-color .25s ease;
+  }
+
+  .site-header.scrolled {
+    border-color: var(--border);
+    background: rgba(22, 24, 35, .94);
+  }
+
+  .header-inner {
+    max-width: 1440px;
+    min-height: 74px;
+    margin: 0 auto;
+    padding: 12px clamp(16px, 3vw, 40px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+  }
+
+  .brand { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+
+  .brand-mark {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent), #ff6d8b 48%, var(--accent-2));
+    box-shadow: 0 10px 34px rgba(254, 44, 85, .3), inset 0 1px 0 rgba(255, 255, 255, .4);
+  }
+
+  .brand-mark::after {
+    content: "";
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    top: -12px;
+    right: -9px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .35);
+    filter: blur(9px);
+  }
+
+  .brand-mark svg {
+    position: relative;
+    z-index: 1;
+    width: 18px;
+    height: 18px;
+    margin-left: 2px;
+    fill: #fff;
+  }
+
+  .brand-text { display: flex; flex-direction: column; gap: 1px; }
+  .brand-text strong { font-size: 18px; line-height: 1.2; letter-spacing: .13em; }
+  .brand-text small { color: var(--muted); font-size: 8px; letter-spacing: .24em; }
+
+  .header-nav { display: flex; align-items: center; gap: 5px; }
+  .nav-link {
+    min-height: 36px;
+    padding: 0 13px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9px;
+    color: var(--muted);
+    font-size: 12px;
+    transition: color .2s ease, background .2s ease;
+  }
+  .nav-link:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+  .nav-link.active { color: #fff; background: rgba(254, 44, 85, .14); }
+
+  /* ============================== 页面主体 ============================== */
+  .page {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 28px clamp(16px, 3vw, 40px) 64px;
+  }
+
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+    color: var(--faint);
+    font-size: 11px;
+    letter-spacing: .04em;
+  }
+
+  .back-link { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); transition: color .2s ease; }
+  .back-link:hover { color: #fff; }
+  .back-link svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .breadcrumb-mark { color: var(--faint); font-size: 9px; letter-spacing: .2em; }
+
+  .state-card {
+    min-height: 58vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 20px;
+    text-align: center;
+  }
+
+  .loading-state { gap: 15px; color: var(--muted); }
+  .loading-state p { margin: 0; font-size: 13px; }
+
+  .loader-ring {
+    position: relative;
+    width: 54px;
+    height: 54px;
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 50%;
+  }
+  .loader-ring::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border: 2px solid transparent;
+    border-top-color: var(--accent);
+    border-right-color: var(--accent-2);
+    border-radius: 50%;
+    animation: spin .9s linear infinite;
+  }
+  .loader-ring::after {
+    content: "";
+    position: absolute;
+    inset: 17px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--accent), transparent 72%);
+    opacity: .5;
+    filter: blur(2px);
+    animation: pulse 1.7s ease-in-out infinite;
+  }
+
+  .state-illustration {
+    width: min(290px, 74vw);
+    height: auto;
+    margin-bottom: 10px;
+    filter: drop-shadow(0 22px 36px rgba(0, 0, 0, .4));
+  }
+
+  .state-card h1, .state-card h2 {
+    margin: 4px 0 0;
+    font-size: clamp(24px, 3vw, 34px);
+    letter-spacing: -.03em;
+  }
+  .state-card p {
+    max-width: 470px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.75;
+  }
+  .state-card .error-detail {
+    max-height: 120px;
+    overflow: auto;
+    margin-top: 10px;
+    color: var(--faint);
+    font-size: 11px;
+    line-height: 1.65;
+    word-break: break-word;
+  }
+  .state-actions { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+
+  /* ============================== 播放器 ============================== */
+  .player-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 350px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .player-stage {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    background: #08090e;
+    box-shadow: var(--shadow);
+  }
+
+  .player-stage::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: 0;
+    border-radius: 24px;
+    background: linear-gradient(120deg, rgba(254, 44, 85, .55), transparent 40%, rgba(37, 244, 238, .45));
+    filter: blur(16px);
+    opacity: .45;
+  }
+
+  .player-stage video {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #08090e;
+    object-fit: contain;
+  }
+
+  .video-error {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+    padding: 26px;
+    text-align: center;
+    background:
+      radial-gradient(500px 300px at 50% 0%, rgba(254, 44, 85, .15), transparent 72%),
+      rgba(8, 9, 14, .94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .video-error-icon {
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(254, 44, 85, .3);
+    border-radius: 50%;
+    background: rgba(254, 44, 85, .09);
+  }
+  .video-error-icon svg { width: 24px; height: 24px; color: var(--accent); }
+  .video-error-icon path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .video-error h2 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+  .video-error p { max-width: 460px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+  .video-error-actions { display: flex; gap: 9px; margin-top: 4px; flex-wrap: wrap; justify-content: center; }
+
+  .player-info {
+    position: sticky;
+    top: 100px;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background:
+      radial-gradient(340px 220px at 100% 0%, rgba(254, 44, 85, .12), transparent 68%),
+      linear-gradient(145deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .022));
+    box-shadow: 0 20px 54px rgba(0, 0, 0, .24);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .video-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .video-tag {
+    display: inline-flex;
+    max-width: 100%;
+    padding: 6px 11px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 999px;
+    background: rgba(254, 44, 85, .12);
+    color: #ffb2c2;
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .video-desc {
+    margin: 14px 0 0;
+    color: #c3c7d6;
+    font-size: 12px;
+    line-height: 1.8;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+
+  .player-info h1 {
+    margin: 15px 0 0;
+    font-size: clamp(23px, 2.4vw, 31px);
+    line-height: 1.35;
+    letter-spacing: -.035em;
+    word-break: break-word;
+  }
+
+  .video-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 14px;
+    margin: 15px 0 0;
+    color: var(--faint);
+    font-size: 10px;
+    line-height: 1.6;
+  }
+
+  .meta-dot { width: 5px; height: 5px; margin-top: 6px; border-radius: 50%; background: var(--accent-2); opacity: .8; }
+
+  .info-divider { height: 1px; margin: 20px 0; background: var(--border); }
+
+  .info-actions { display: flex; flex-direction: column; gap: 9px; }
+
+  .btn-primary, .btn-ghost {
+    min-height: 43px;
+    padding: 0 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 700;
+    transition: transform .2s ease, filter .2s ease, background .2s ease, border-color .2s ease;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #ff5578);
+    color: #fff;
+    box-shadow: 0 9px 25px rgba(254, 44, 85, .24);
+  }
+  .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.05); }
+
+  .btn-ghost {
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, .04);
+    color: #d8dae4;
+  }
+  .btn-ghost:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, .075); }
+
+  .source-note {
+    margin: 14px 0 0;
+    color: var(--faint);
+    font-size: 10px;
+    line-height: 1.65;
+    word-break: break-all;
+  }
+
+  .site-footer {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 24px clamp(16px, 3vw, 40px) 36px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--faint);
+    font-size: 10px;
+  }
+  .site-footer strong { color: #b9bdca; font-weight: 600; }
+
+  .toast-root {
+    position: fixed;
+    top: 88px;
+    right: 18px;
+    z-index: 80;
+    width: min(350px, calc(100vw - 36px));
+    pointer-events: none;
+  }
+
+  .toast {
+    padding: 12px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 11px;
+    background: rgba(31, 33, 45, .97);
+    color: #e8e9ef;
+    box-shadow: 0 16px 44px rgba(0, 0, 0, .38);
+    font-size: 12px;
+    line-height: 1.55;
+    animation: toastIn .22s ease both;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%, 100% { opacity: .5; transform: scale(1); } 50% { opacity: .2; transform: scale(.8); } }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+
+  @media (max-width: 980px) {
+    .player-grid { grid-template-columns: 1fr; }
+    .player-info { position: static; }
+  }
+
+  @media (max-width: 640px) {
+    .brand-text small { display: none; }
+    .header-nav { gap: 2px; }
+    .nav-link { padding: 0 9px; font-size: 11px; }
+    .page { padding-top: 20px; }
+    .breadcrumb { margin-bottom: 16px; }
+    .player-stage { border-radius: 16px; }
+    .player-info { padding: 19px; border-radius: 16px; }
+    .player-stage video { aspect-ratio: 16 / 10; }
+    .site-footer { flex-direction: column; gap: 7px; }
+    .toast-root { top: 126px; }
+  }
+
+  @media (max-width: 430px) {
+    .brand-text strong { font-size: 16px; }
+    .brand-mark { width: 38px; height: 38px; flex-basis: 38px; border-radius: 12px; }
+    .header-inner { min-height: 66px; }
+    .nav-link { padding: 0 7px; }
+    .player-info h1 { font-size: 22px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header" id="siteHeader">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="映集首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M8 5.14v13.72c0 .8.87 1.3 1.55.88l10.02-6.86a1.05 1.05 0 0 0 0-1.76L9.55 4.26A1.05 1.05 0 0 0 8 5.14Z"/></svg>
+      </span>
+      <span class="brand-text"><strong>映集</strong><small>YINGJI · VIDEO</small></span>
+    </a>
+    <nav class="header-nav" aria-label="主导航">
+      <a class="nav-link" href="/">发现</a>
+      <span class="nav-link active" aria-current="page">播放</span>
+      <a class="nav-link" href="/admin.html">后台</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <div class="breadcrumb">
+    <a class="back-link" href="/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      返回视频流
+    </a>
+    <span class="breadcrumb-mark">PLAYER / 播放</span>
+  </div>
+
+  <section class="state-card loading-state" id="loadingState" role="status" aria-live="polite">
+    <div class="loader-ring" aria-hidden="true"></div>
+    <p>正在加载视频信息…</p>
+  </section>
+
+  <section class="state-card" id="notFoundState" hidden>
+    <svg class="state-illustration" viewBox="0 0 320 220" aria-hidden="true">
+      <defs>
+        <linearGradient id="nfStroke" x1="60" y1="30" x2="280" y2="180" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#fe2c55"></stop>
+          <stop offset="1" stop-color="#25f4ee"></stop>
+        </linearGradient>
+      </defs>
+      <ellipse cx="160" cy="194" rx="92" ry="11" fill="#000" opacity=".32"></ellipse>
+      <rect x="72" y="36" width="176" height="126" rx="22" fill="#202331" stroke="url(#nfStroke)" stroke-width="1.3"></rect>
+      <rect x="93" y="57" width="134" height="84" rx="13" fill="#151720" stroke="rgba(255,255,255,.08)"></rect>
+      <circle cx="160" cy="99" r="25" fill="rgba(254,44,85,.11)" stroke="rgba(254,44,85,.45)"></circle>
+      <path d="M154 88l17 11-17 11V88Z" fill="#fff" opacity=".85"></path>
+      <path d="M137 120h46" stroke="rgba(255,255,255,.2)" stroke-width="2" stroke-linecap="round"></path>
+      <circle cx="49" cy="82" r="4" fill="#25f4ee" opacity=".8"></circle>
+      <circle cx="275" cy="139" r="6" fill="#fe2c55" opacity=".6"></circle>
+    </svg>
+    <h1>视频不存在</h1>
+    <p>链接缺少有效的视频 ID，或这条视频已经被删除。</p>
+    <div class="state-actions">
+      <a class="btn-primary" href="/">返回首页</a>
+      <a class="btn-ghost" href="/admin.html">进入后台</a>
+    </div>
+  </section>
+
+  <section class="state-card" id="serviceErrorState" hidden>
+    <div class="video-error-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5v5.2M12 16.4v.1"></path></svg>
+    </div>
+    <h1>加载失败，请检查后端服务</h1>
+    <p>播放页无法连接视频接口，请确认后端已经启动。</p>
+    <p class="error-detail" id="serviceErrorDetail"></p>
+    <div class="state-actions">
+      <button class="btn-primary" id="retryPageBtn" type="button">重新加载</button>
+      <a class="btn-ghost" href="/">返回首页</a>
+    </div>
+  </section>
+
+  <section id="playerContent" hidden>
+    <div class="player-grid">
+      <div class="player-stage">
+        <video
+          id="playerVideo"
+          controls
+          playsinline
+          preload="metadata"
+          onerror="handleVideoError()"
+          aria-label="视频播放器"
+        ></video>
+
+        <div class="video-error" id="videoError" hidden>
+          <div class="video-error-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3.5 21 20H3L12 3.5Z"></path><path d="M12 9v5M12 17.2v.1"></path></svg>
+          </div>
+          <h2>视频加载失败</h2>
+          <p>视频地址可能已经失效，或当前网络 / 跨域策略不允许播放。</p>
+          <div class="video-error-actions">
+            <button class="btn-primary" id="retryVideoBtn" type="button">重新加载视频</button>
+            <a class="btn-ghost" href="/">返回首页</a>
+          </div>
+        </div>
+      </div>
+
+      <aside class="player-info">
+        <div class="video-tags" id="videoTag"></div>
+        <h1 id="videoTitle">正在读取视频……</h1>
+        <p class="video-desc" id="videoDescription" hidden></p>
+        <div class="video-meta">
+          <span class="meta-dot" aria-hidden="true"></span>
+          <span id="videoId">ID —</span>
+          <span id="videoUploader">上传者 —</span>
+          <span id="videoDuration">时长 —</span>
+          <span id="videoTime">上传 —</span>
+          <span id="videoHost">来源 —</span>
+        </div>
+        <div class="info-divider"></div>
+        <div class="info-actions">
+          <a class="btn-primary" href="/">返回首页</a>
+          <a class="btn-ghost" id="sourceLink" href="#" target="_blank" rel="noopener noreferrer">打开原始地址</a>
+        </div>
+        <p class="source-note" id="sourceNote">如果视频无法播放，可以尝试打开原始地址。</p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <span><strong>映集</strong> · 让好内容被看见</span>
+  <span>PLAYER · FastAPI · SQL Server</span>
+</footer>
+
+<div class="toast-root" id="toastRoot" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const API_BASE = "/api";
+  const dom = {
+    header: document.getElementById("siteHeader"),
+    loadingState: document.getElementById("loadingState"),
+    notFoundState: document.getElementById("notFoundState"),
+    serviceErrorState: document.getElementById("serviceErrorState"),
+    serviceErrorDetail: document.getElementById("serviceErrorDetail"),
+    retryPageBtn: document.getElementById("retryPageBtn"),
+    playerContent: document.getElementById("playerContent"),
+    video: document.getElementById("playerVideo"),
+    videoError: document.getElementById("videoError"),
+    retryVideoBtn: document.getElementById("retryVideoBtn"),
+    videoTag: document.getElementById("videoTag"),
+    videoTitle: document.getElementById("videoTitle"),
+    videoDescription: document.getElementById("videoDescription"),
+    videoId: document.getElementById("videoId"),
+    videoUploader: document.getElementById("videoUploader"),
+    videoDuration: document.getElementById("videoDuration"),
+    videoTime: document.getElementById("videoTime"),
+    videoHost: document.getElementById("videoHost"),
+    sourceLink: document.getElementById("sourceLink"),
+    sourceNote: document.getElementById("sourceNote"),
+    toastRoot: document.getElementById("toastRoot")
+  };
+
+  let isLoading = false;
+  let currentVideo = null;
+  let currentId = "";
+
+  function truncate(value, maxLength) {
+    const text = String(value || "");
+    return text.length > maxLength ? text.slice(0, maxLength - 1) + "…" : text;
+  }
+
+  function formatDuration(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    if (hours > 0) return hours + " 小时 " + minutes + " 分";
+    if (minutes > 0) return minutes + " 分 " + secs + " 秒";
+    return secs + " 秒";
+  }
+
+  function formatDate(raw) {
+    return String(raw || "").replace("T", " ").slice(0, 16);
+  }
+
+  function buildApiError(payload, status) {
+    if (payload) {
+      if (Array.isArray(payload.errors)) {
+        const fields = payload.errors.map((item) => {
+          const field = item && item.field ? item.field : "参数";
+          const message = item && item.message ? item.message : "无效";
+          return field + "：" + message;
+        }).join("；");
+        if (fields) return fields;
+      }
+      if (typeof payload.detail === "string") return payload.detail;
+    }
+    return "请求失败（HTTP " + status + "）";
+  }
+
+  function friendlyError(error) {
+    if (!navigator.onLine) return "网络已断开，请检查网络连接后重试。";
+    if (error && error.name === "TimeoutError") return "请求超过 15 秒未响应，请检查后端服务。";
+    if (error && error.status) return "后端返回 HTTP " + error.status + "：" + (error.message || "未知错误");
+    if (error && error.message) return "无法完成请求：" + error.message;
+    return "无法连接到后端服务。";
+  }
+
+  async function requestJSON(url, options = {}) {
+    const externalSignal = options.signal;
+    let signal = externalSignal;
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      const timeoutSignal = AbortSignal.timeout(15000);
+      if (!externalSignal) signal = timeoutSignal;
+      else if (typeof AbortSignal.any === "function") signal = AbortSignal.any([externalSignal, timeoutSignal]);
+    }
+
+    try {
+      const response = await fetch(url, { ...options, signal });
+      const contentType = response.headers.get("content-type") || "";
+      let payload = null;
+
+      if (contentType.toLowerCase().includes("json")) {
+        payload = await response.json();
+      } else {
+        const text = await response.text();
+        payload = text ? { detail: text.slice(0, 500) } : null;
+      }
+
+      if (!response.ok) {
+        const error = new Error(buildApiError(payload, response.status));
+        error.status = response.status;
+        error.payload = payload;
+        throw error;
+      }
+      return payload;
+    } catch (error) {
+      if (!(error && error.name === "AbortError" && externalSignal && externalSignal.aborted)) {
+        console.error("[API] GET " + url + " 请求失败", {
+          message: error && error.message,
+          name: error && error.name,
+          status: error && error.status,
+          payload: error && error.payload,
+          error
+        });
+      }
+      throw error;
+    }
+  }
+
+  function showToast(message) {
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    toast.setAttribute("role", "status");
+    toast.textContent = message;
+    dom.toastRoot.replaceChildren(toast);
+    window.setTimeout(() => toast.remove(), 3600);
+  }
+
+  function setState(state) {
+    dom.loadingState.hidden = state !== "loading";
+    dom.notFoundState.hidden = state !== "notfound";
+    dom.serviceErrorState.hidden = state !== "error";
+    dom.playerContent.hidden = state !== "player";
+  }
+
+  function showNotFound() {
+    currentVideo = null;
+    document.title = "视频不存在 · 映集";
+    setState("notfound");
+  }
+
+  function showServiceError(error) {
+    dom.serviceErrorDetail.textContent = friendlyError(error);
+    document.title = "加载失败 · 映集";
+    setState("error");
+    window.setTimeout(() => dom.retryPageBtn.focus({ preventScroll: true }), 40);
+  }
+
+  function isPlayableUrl(value) {
+    const raw = String(value || "").trim();
+    if (!raw || /\s/.test(raw)) return false;
+    if (raw.startsWith("/") && !raw.startsWith("//")) {
+      return raw.indexOf("..") === -1 && raw.indexOf("\\") === -1;
+    }
+    try {
+      const parsed = new URL(raw);
+      return (parsed.protocol === "http:" || parsed.protocol === "https:") && Boolean(parsed.hostname);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function sourceHost(url) {
+    const raw = String(url || "");
+    if (raw.startsWith("/") && !raw.startsWith("//")) return "本地视频源";
+    try {
+      return new URL(raw, window.location.href).hostname.replace(/^www\./i, "") || "视频源";
+    } catch (error) {
+      return "视频源";
+    }
+  }
+
+  function makePoster() {
+    const svg = [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">',
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">',
+      '<stop offset="0" stop-color="#fe2c55"/><stop offset=".52" stop-color="#6d2c91"/><stop offset="1" stop-color="#25f4ee"/>',
+      '</linearGradient><radialGradient id="r" cx=".2" cy=".15" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>',
+      '<rect width="1280" height="720" fill="#161823"/>',
+      '<rect width="1280" height="720" fill="url(#g)" opacity=".88"/>',
+      '<rect width="1280" height="720" fill="url(#r)"/>',
+      '<g opacity=".18" stroke="#fff" fill="none"><circle cx="1030" cy="120" r="220"/><circle cx="1030" cy="120" r="310"/><circle cx="230" cy="600" r="260"/></g>',
+      '<circle cx="640" cy="360" r="78" fill="#08090e" opacity=".45" stroke="#fff" stroke-opacity=".4"/>',
+      '<path d="M622 326l54 34-54 34V326Z" fill="#fff"/>',
+      '</svg>'
+    ].join("");
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  function showVideoError() {
+    dom.videoError.hidden = false;
+  }
+
+  function renderTags(rawTag) {
+    dom.videoTag.replaceChildren();
+    const tags = String(rawTag || "").split(/[,，]/).map((tag) => tag.trim()).filter(Boolean);
+    if (!tags.length) tags.push("未分类");
+    tags.forEach((tag) => {
+      const chip = document.createElement("span");
+      chip.className = "video-tag";
+      chip.textContent = "# " + tag;
+      dom.videoTag.appendChild(chip);
+    });
+  }
+
+  function hideVideoError() {
+    dom.videoError.hidden = true;
+  }
+
+  // 视频标签的 onerror 会调用这个全局函数。
+  window.handleVideoError = function handleVideoError() {
+    const source = dom.video.currentSrc || dom.video.src || (currentVideo && currentVideo.url) || "";
+    console.error("[player] 视频加载失败", { src: source, videoId: currentId });
+    showVideoError();
+  };
+
+  function renderVideo(video) {
+    currentVideo = video;
+    const id = video && video.id !== undefined && video.id !== null ? String(video.id) : currentId;
+    const title = video && typeof video.title === "string" && video.title.trim()
+      ? video.title.trim()
+      : "未命名视频";
+    const tagRaw = video && typeof video.tag === "string" ? video.tag.trim() : "";
+    const url = video && typeof video.url === "string" ? video.url.trim() : "";
+    const description = video && typeof video.description === "string" ? video.description.trim() : "";
+    const uploader = video && typeof video.uploader === "string" ? video.uploader.trim() : "";
+    const uploadTime = video && typeof video.upload_time === "string" ? video.upload_time.trim() : "";
+    const hasDuration = video && video.duration !== undefined && video.duration !== null && Number.isFinite(Number(video.duration));
+    const duration = hasDuration ? Number(video.duration) : null;
+
+    document.title = title + " · 映集";
+    renderTags(tagRaw);
+    dom.videoTitle.textContent = title;
+    dom.videoDescription.textContent = description;
+    dom.videoDescription.hidden = !description;
+    dom.videoId.textContent = "ID " + id;
+    dom.videoUploader.textContent = "上传者 " + (uploader || "—");
+    dom.videoDuration.textContent = "时长 " + (duration !== null ? formatDuration(duration) : "—");
+    dom.videoTime.textContent = "上传 " + (uploadTime ? formatDate(uploadTime) : "—");
+    dom.videoHost.textContent = "来源 " + sourceHost(url);
+    dom.sourceNote.textContent = url || "该视频没有可用的播放地址。";
+    dom.sourceLink.href = url || "#";
+    dom.sourceLink.hidden = !isPlayableUrl(url);
+
+    dom.video.poster = makePoster();
+    hideVideoError();
+    setState("player");
+
+    if (!isPlayableUrl(url)) {
+      console.error("[player] 视频地址无效", { videoId: id, url });
+      showVideoError();
+      return;
+    }
+
+    dom.video.src = url;
+    dom.video.load();
+  }
+
+  async function loadVideo(id) {
+    if (isLoading) return;
+    if (!id || !/^[1-9]\d*$/.test(String(id))) {
+      console.warn("[player] URL 缺少有效的 id 参数", { href: window.location.href });
+      showNotFound();
+      return;
+    }
+
+    currentId = String(id);
+    isLoading = true;
+    setState("loading");
+
+    try {
+      const video = await requestJSON(API_BASE + "/videos/" + encodeURIComponent(currentId));
+      if (!video || video.id === undefined || video.id === null) {
+        const error = new Error("视频不存在");
+        error.status = 404;
+        throw error;
+      }
+      renderVideo(video);
+    } catch (error) {
+      console.error("[player] 加载视频失败", error);
+      if (error && error.status === 404) {
+        showNotFound();
+      } else {
+        showServiceError(error);
+      }
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  function retryVideo() {
+    hideVideoError();
+    if (currentVideo && isPlayableUrl(currentVideo.url)) {
+      dom.video.src = currentVideo.url;
+      dom.video.load();
+    } else {
+      showVideoError();
+      showToast("没有可重试的视频地址");
+    }
+  }
+
+  dom.retryPageBtn.addEventListener("click", () => loadVideo(currentId));
+  dom.retryVideoBtn.addEventListener("click", retryVideo);
+  dom.video.addEventListener("loadeddata", hideVideoError);
+
+  window.addEventListener("scroll", () => {
+    dom.header.classList.toggle("scrolled", window.scrollY > 8);
+  }, { passive: true });
+
+  window.addEventListener("unhandledrejection", (event) => {
+    if (event.reason && event.reason.name === "AbortError") return;
+    console.error("[player] 未处理异常", event.reason);
+    showToast("页面发生异常，请刷新重试");
+  });
+
+  const query = new URLSearchParams(window.location.search);
+  loadVideo(query.get("id"));
+})();
+</script>
+</body>
+</html>
