@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161823">
+<meta name="description" content="映集 AI 实验室：语义检索、RAG 问答、库内智能任务队列、智能体记忆与可观测面板。">
+<link rel="icon" href="data:,">
+<title>AI 实验室 · 映集</title>
+<style>
+  :root {
+    --bg: #161823;
+    --bg-deep: #10121a;
+    --surface: #1d1f2b;
+    --text: #f5f6fa;
+    --muted: #9ca2b6;
+    --faint: #6f758b;
+    --accent: #fe2c55;
+    --accent-2: #25f4ee;
+    --green: #28e7a4;
+    --amber: #ffc857;
+    --border: rgba(255, 255, 255, .08);
+    --border-strong: rgba(255, 255, 255, .16);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    color: var(--text);
+    background:
+      radial-gradient(1000px 680px at 8% -12%, rgba(254, 44, 85, .17), transparent 62%),
+      radial-gradient(900px 640px at 96% -4%, rgba(37, 244, 238, .11), transparent 58%),
+      linear-gradient(180deg, #161823 0%, #141621 56%, #10121a 100%);
+    font-family: "Inter", "SF Pro Display", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .55;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .026) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .026) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(circle at 50% 0%, #000 0%, transparent 74%);
+    -webkit-mask-image: radial-gradient(circle at 50% 0%, #000 0%, transparent 74%);
+  }
+
+  a { color: inherit; text-decoration: none; }
+  button, input, select, textarea { font: inherit; }
+  button { border: 0; color: inherit; background: none; cursor: pointer; }
+  button:disabled { cursor: wait; opacity: .62; }
+  svg { display: block; }
+  ::selection { background: var(--accent); color: #fff; }
+
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+
+  .site-header, .page, .site-footer { position: relative; z-index: 1; }
+
+  /* ============================== 导航 ============================== */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    border-bottom: 1px solid transparent;
+    background: rgba(22, 24, 35, .74);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    transition: background .25s ease, border-color .25s ease;
+  }
+  .site-header.scrolled { border-color: var(--border); background: rgba(22, 24, 35, .94); }
+  .header-inner {
+    max-width: 1440px;
+    min-height: 74px;
+    margin: 0 auto;
+    padding: 12px clamp(16px, 3vw, 40px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+  }
+  .brand { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent), #ff6d8b 48%, var(--accent-2));
+    box-shadow: 0 10px 34px rgba(254, 44, 85, .3), inset 0 1px 0 rgba(255, 255, 255, .4);
+  }
+  .brand-mark svg { width: 18px; height: 18px; margin-left: 2px; fill: #fff; }
+  .brand-text { display: flex; flex-direction: column; gap: 1px; }
+  .brand-text strong { font-size: 18px; line-height: 1.2; letter-spacing: .13em; }
+  .brand-text small { color: var(--muted); font-size: 8px; letter-spacing: .24em; }
+  .header-nav { display: flex; align-items: center; gap: 5px; }
+  .nav-link {
+    min-height: 36px;
+    padding: 0 13px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9px;
+    color: var(--muted);
+    font-size: 12px;
+    transition: color .2s ease, background .2s ease;
+  }
+  .nav-link:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+  .nav-link.active { color: #fff; background: rgba(254, 44, 85, .14); }
+
+  /* ============================== 布局 ============================== */
+  .page {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 42px clamp(16px, 3vw, 40px) 66px;
+  }
+  .ai-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 28px;
+    margin-bottom: 26px;
+  }
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 14px;
+    color: #c7cad7;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .2em;
+  }
+  .eyebrow-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent-2);
+    box-shadow: 0 0 13px rgba(37, 244, 238, .95);
+  }
+  .ai-head h1 {
+    margin: 0;
+    font-size: clamp(36px, 4.8vw, 62px);
+    line-height: .98;
+    letter-spacing: -.055em;
+    font-weight: 900;
+  }
+  .gradient-text {
+    background: linear-gradient(100deg, #ff3b62 4%, #ff9ab0 42%, #25f4ee 96%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .ai-sub { max-width: 760px; margin: 16px 0 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+  .head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .model-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid rgba(37, 244, 238, .25);
+    border-radius: 999px;
+    background: rgba(37, 244, 238, .06);
+    color: #bdf8f4;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .model-pill .eyebrow-dot { width: 5px; height: 5px; }
+
+  .btn-primary, .btn-ghost {
+    min-height: 38px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: transform .18s ease, filter .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #ff5578);
+    color: #fff;
+    box-shadow: 0 9px 25px rgba(254, 44, 85, .24);
+  }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }
+  .btn-ghost {
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, .04);
+    color: #d8dae4;
+  }
+  .btn-ghost:hover:not(:disabled) { border-color: var(--border-strong); background: rgba(255, 255, 255, .075); }
+  .btn-sm { min-height: 30px; padding: 0 11px; font-size: 10px; border-radius: 8px; }
+
+  /* ============================== 指标 ============================== */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .metric {
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .018));
+  }
+  .metric span { display: block; color: var(--faint); font-size: 9px; letter-spacing: .1em; }
+  .metric strong {
+    display: block;
+    margin-top: 8px;
+    color: var(--text);
+    font-size: 26px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric small { display: block; margin-top: 8px; color: var(--faint); font-size: 9px; line-height: 1.5; }
+  .metric strong.accent { color: var(--accent-2); }
+  .hint { margin: 10px 0 0; color: var(--faint); font-size: 11px; line-height: 1.6; }
+  .hint--error { color: #ff9bb0; }
+
+  /* ============================== 面板 ============================== */
+  .panel {
+    margin-bottom: 20px;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background:
+      radial-gradient(340px 220px at 100% 0%, rgba(254, 44, 85, .08), transparent 68%),
+      linear-gradient(145deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .018));
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .2);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .panel-kicker {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--accent-2);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .2em;
+  }
+  .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .panel-head h2 { margin: 0; font-size: 21px; letter-spacing: -.03em; }
+  .panel-head p { margin: 7px 0 0; color: var(--muted); font-size: 11px; line-height: 1.65; max-width: 820px; }
+  .panel-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* ============================== 表单控件 ============================== */
+  .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .input, .select, .textarea {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    outline: 0;
+    background: rgba(255, 255, 255, .045);
+    color: var(--text);
+    font-size: 13px;
+    transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+  }
+  .input, .select { height: 42px; padding: 0 13px; }
+  .textarea { width: 100%; min-height: 76px; padding: 10px 13px; line-height: 1.65; resize: vertical; }
+  .select { cursor: pointer; }
+  .select option { background: #1d1f2b; color: var(--text); }
+  .input::placeholder, .textarea::placeholder { color: #666c81; }
+  .input:focus, .select:focus, .textarea:focus {
+    border-color: rgba(254, 44, 85, .5);
+    background: rgba(255, 255, 255, .065);
+    box-shadow: 0 0 0 4px rgba(254, 44, 85, .08);
+  }
+  .grow { flex: 1 1 260px; min-width: 0; }
+  .grow-narrow { flex: 0 1 170px; min-width: 130px; }
+  .form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .form-grid .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .form-grid .field.wide { grid-column: span 2; }
+  .field label { color: #dfe1e9; font-size: 11px; font-weight: 600; }
+  .field label span { color: var(--faint); font-size: 9px; font-weight: 400; margin-left: 4px; }
+  .memory-content-field { grid-column: 1 / -1; }
+  .form-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* ============================== 语义检索 ============================== */
+  .meta-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 14px 0 2px;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .025);
+    color: var(--faint);
+    font-size: 10px;
+    line-height: 1.6;
+    word-break: break-all;
+  }
+  .meta-line strong { color: #c7cad7; font-weight: 600; }
+  .feedback-wrap { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+  .fb-btn {
+    min-height: 26px;
+    padding: 0 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--muted);
+    background: rgba(255, 255, 255, .03);
+    font-size: 10px;
+  }
+  .fb-btn:hover:not(:disabled) { color: #fff; border-color: var(--border-strong); background: rgba(255, 255, 255, .07); }
+  .result-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .result-item {
+    padding: 14px 15px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: rgba(255, 255, 255, .025);
+    transition: border-color .2s ease, background .2s ease;
+  }
+  .result-item:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, .035); }
+  .result-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .result-title { color: #f2f3f8; font-size: 14px; font-weight: 700; line-height: 1.55; word-break: break-word; }
+  .result-title:hover { color: #fff; text-decoration: underline; text-decoration-color: rgba(254, 44, 85, .55); text-underline-offset: 3px; }
+  .score-pill {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    border: 1px solid rgba(37, 244, 238, .25);
+    border-radius: 7px;
+    background: rgba(37, 244, 238, .07);
+    color: #aef7f2;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .result-reason { margin: 7px 0 0; color: #ffb2c2; font-size: 10px; line-height: 1.6; }
+  .result-desc { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; word-break: break-word; }
+  .result-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .mini-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .mini-tag {
+    max-width: 140px;
+    padding: 3px 7px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, .03);
+    color: var(--muted);
+    font-size: 9px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mini-tag--hot { color: #ffb2c2; border-color: rgba(254, 44, 85, .28); background: rgba(254, 44, 85, .1); }
+  .score-bits { color: var(--faint); font-size: 9px; line-height: 1.6; font-variant-numeric: tabular-nums; word-break: break-word; }
+
+  /* ============================== RAG ============================== */
+  .rag-answer {
+    margin: 14px 0 0;
+    padding: 15px 16px;
+    border: 1px solid rgba(37, 244, 238, .18);
+    border-radius: 13px;
+    background: rgba(37, 244, 238, .035);
+    color: #dfe8ea;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.85;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .citations { display: flex; flex-direction: column; gap: 9px; margin-top: 11px; }
+  .cite {
+    display: block;
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, .025);
+    transition: border-color .2s ease, background .2s ease;
+  }
+  .cite:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, .04); }
+  .cite-title { color: #f0f1f5; font-size: 12px; font-weight: 700; line-height: 1.55; }
+  .cite-snippet { margin: 6px 0 0; color: var(--muted); font-size: 11px; line-height: 1.7; word-break: break-word; }
+  .cite-meta { display: block; margin-top: 6px; color: var(--faint); font-size: 9px; }
+
+  /* ============================== 表格 ============================== */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, .16) transparent;
+  }
+  .list-scroll { max-height: 430px; overflow-y: auto; }
+  table { width: 100%; min-width: 760px; border-collapse: collapse; }
+  thead { background: rgba(255, 255, 255, .025); position: sticky; top: 0; z-index: 1; }
+  th {
+    padding: 11px 12px;
+    color: var(--faint);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-align: left;
+    white-space: nowrap;
+  }
+  td { padding: 11px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; vertical-align: top; line-height: 1.65; word-break: break-word; }
+  tr:hover td { background: rgba(255, 255, 255, .018); }
+  td a { color: #f0f1f5; font-weight: 600; }
+  td a:hover { text-decoration: underline; text-decoration-color: rgba(254, 44, 85, .55); text-underline-offset: 3px; }
+  .cell-strong { color: #e6e8f0; font-weight: 600; }
+  .cell-nowrap { white-space: nowrap; }
+  .cell-content { min-width: 240px; max-width: 520px; }
+  .mono { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 10px; }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .03);
+    font-size: 9px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .status--succeeded { color: var(--green); border-color: rgba(40, 231, 164, .3); background: rgba(40, 231, 164, .08); }
+  .status--pending { color: var(--amber); border-color: rgba(255, 200, 87, .3); background: rgba(255, 200, 87, .07); }
+  .status--running { color: var(--accent-2); border-color: rgba(37, 244, 238, .3); background: rgba(37, 244, 238, .07); }
+  .status--failed { color: #ff8da4; border-color: rgba(254, 44, 85, .35); background: rgba(254, 44, 85, .09); }
+  .status--active { color: var(--green); border-color: rgba(40, 231, 164, .3); background: rgba(40, 231, 164, .08); }
+  .status--history { color: var(--faint); }
+  .memory-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .check-label { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; cursor: pointer; }
+  .check-label input { accent-color: var(--accent); width: 14px; height: 14px; }
+  .muted { color: var(--faint); font-size: 10px; }
+  .worker-result { color: var(--accent-2); font-size: 11px; line-height: 1.6; }
+  .tips-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .tip-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 13px;
+    border: 1px solid rgba(255, 200, 87, .18);
+    border-radius: 11px;
+    background: rgba(255, 200, 87, .035);
+  }
+  .tip-badge {
+    flex: 0 0 auto;
+    padding: 3px 7px;
+    border: 1px solid rgba(255, 200, 87, .3);
+    border-radius: 6px;
+    color: var(--amber);
+    font-size: 9px;
+    white-space: nowrap;
+  }
+  .tip-text { color: #d7d9e2; font-size: 11px; line-height: 1.7; word-break: break-word; }
+  .tip-text small { display: block; margin-top: 3px; color: var(--faint); font-size: 9px; }
+  .section-note { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.7; }
+
+  /* ============================== Toast / 页脚 ============================== */
+  .toast-root {
+    position: fixed;
+    top: 88px;
+    right: 18px;
+    z-index: 100;
+    width: min(360px, calc(100vw - 36px));
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    pointer-events: none;
+  }
+  .toast {
+    padding: 12px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 11px;
+    background: rgba(31, 33, 45, .97);
+    color: #e8e9ef;
+    box-shadow: 0 16px 44px rgba(0, 0, 0, .38);
+    font-size: 12px;
+    line-height: 1.6;
+    animation: toastIn .22s ease both;
+  }
+  .toast::before {
+    content: "";
+    display: inline-block;
+    width: 6px; height: 6px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--accent-2);
+    vertical-align: 1px;
+  }
+  .toast--success::before { background: var(--green); }
+  .toast--warn { border-color: rgba(254, 44, 85, .3); }
+  .toast--warn::before { background: var(--accent); }
+
+  .site-footer {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 24px clamp(16px, 3vw, 40px) 36px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--faint);
+    font-size: 10px;
+  }
+  .site-footer strong { color: #b9bdca; font-weight: 600; }
+
+  @keyframes toastIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+
+  /* ============================== 响应式 ============================== */
+  @media (max-width: 1180px) {
+    .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 860px) {
+    .ai-head { flex-direction: column; align-items: flex-start; gap: 18px; }
+    .head-actions { justify-content: flex-start; }
+    .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .brand-text small { display: none; }
+    .header-nav { gap: 2px; }
+    .nav-link { padding: 0 9px; font-size: 11px; }
+    .page { padding-top: 30px; }
+    .ai-head h1 { font-size: clamp(36px, 12vw, 52px); }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .panel { padding: 18px; border-radius: 16px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .form-grid .field.wide { grid-column: auto; }
+    .memory-content-field { grid-column: auto; }
+    .form-row .btn-primary { width: 100%; }
+    .site-footer { flex-direction: column; gap: 7px; }
+    .feedback-wrap { margin-left: 0; }
+  }
+  @media (max-width: 430px) {
+    .brand-text strong { font-size: 16px; }
+    .brand-mark { width: 38px; height: 38px; flex-basis: 38px; border-radius: 12px; }
+    .header-inner { min-height: 66px; }
+    .page { padding-left: 12px; padding-right: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header" id="siteHeader">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="映集首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M8 5.14v13.72c0 .8.87 1.3 1.55.88l10.02-6.86a1.05 1.05 0 0 0 0-1.76L9.55 4.26A1.05 1.05 0 0 0 8 5.14Z"/></svg>
+      </span>
+      <span class="brand-text"><strong>映集</strong><small>YINGJI · AI LAB</small></span>
+    </a>
+    <nav class="header-nav" aria-label="主导航">
+      <a class="nav-link" href="/">发现</a>
+      <a class="nav-link active" href="/ai.html" aria-current="page">AI</a>
+      <a class="nav-link" href="/admin.html">后台</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <section class="ai-head">
+    <div>
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> AI LAB / 智能实验室</p>
+      <h1>AI <span class="gradient-text">实验室</span></h1>
+      <p class="ai-sub">四维度升级：SQL 词法 + 向量 + RRF 混合语义检索、抽取式 RAG 问答、库内智能任务队列、版本化智能体记忆与可观测闭环。默认使用零依赖离线语义向量，也可通过环境变量切换 OpenAI 兼容 Embedding 接口。</p>
+    </div>
+    <div class="head-actions">
+      <span class="model-pill"><span class="eyebrow-dot" aria-hidden="true"></span><span id="modelBadge">Embedding · 加载中…</span></span>
+      <button class="btn-ghost" id="refreshAllBtn" type="button">刷新全部</button>
+    </div>
+  </section>
+
+  <section class="metrics" aria-label="AI 可观测指标" id="metricsGrid">
+    <div class="metric"><span>视频总数</span><strong id="metricVideos">—</strong><small>v_video / 四表模型</small></div>
+    <div class="metric"><span>已向量化</span><strong class="accent" id="metricEmbedded">—</strong><small>video_embedding 覆盖</small></div>
+    <div class="metric"><span>活跃记忆</span><strong id="metricMemories">—</strong><small>agent_memory 当前版本</small></div>
+    <div class="metric"><span>待处理任务</span><strong id="metricPending">—</strong><small id="metricPendingNote">ai_task_queue</small></div>
+    <div class="metric"><span>语义搜索次数</span><strong id="metricSearches">—</strong><small id="metricCacheNote">缓存命中 —</small></div>
+    <div class="metric"><span>平均检索延迟</span><strong id="metricLatency">—</strong><small>按 semantic_search 审计</small></div>
+  </section>
+  <p class="hint" id="dashboardHint" hidden></p>
+
+  <!-- ================= 语义检索 ================= -->
+  <section class="panel" aria-labelledby="semanticTitle">
+    <div class="panel-head">
+      <div>
+        <span class="panel-kicker">01 / SEMANTIC SEARCH</span>
+        <h2 id="semanticTitle">语义检索</h2>
+        <p>SQL 词法命中 + 视频级向量余弦 + 字幕片段向量 + RRF 倒数排名融合，返回可解释打分明细与可追溯 trace_id。</p>
+      </div>
+    </div>
+    <form class="form-row" id="semanticForm">
+      <input class="input grow" id="semanticQ" type="search" maxlength="300" placeholder="例如：找关于春天植物实验的视频" autocomplete="off" aria-label="语义检索查询">
+      <select class="select grow-narrow" id="semanticTag" aria-label="标签筛选"><option value="">全部标签</option></select>
+      <select class="select" id="semanticLimit" aria-label="返回条数">
+        <option value="5">Top 5</option>
+        <option value="10" selected>Top 10</option>
+        <option value="20">Top 20</option>
+      </select>
+      <button class="btn-primary" id="semanticBtn" type="submit">语义检索</button>
+    </form>
+    <div class="meta-line" id="semanticMeta" hidden>
+      <span id="semanticMetaText"></span>
+      <span class="feedback-wrap">
+        <span>结果有帮助吗？</span>
+        <button class="fb-btn" type="button" data-score="5">👍 有用</button>
+        <button class="fb-btn" type="button" data-score="1">👎 没用</button>
+        <span id="feedbackMsg"></span>
+      </span>
+    </div>
+    <p class="hint" id="semanticHint" hidden></p>
+    <div class="result-list" id="semanticResults"></div>
+  </section>
+
+  <!-- ================= RAG ================= -->
+  <section class="panel" aria-labelledby="ragTitle">
+    <div class="panel-head">
+      <div>
+        <span class="panel-kicker">02 / RETRIEVAL-AUGMENTED</span>
+        <h2 id="ragTitle">RAG 问答</h2>
+        <p>先从视频库检索最相关的视频与字幕片段，再抽取式生成带引用、带摘录的答案（不调用生成式大模型，避免无依据编造）。</p>
+      </div>
+    </div>
+    <form id="ragForm">
+      <textarea class="textarea" id="ragQuestion" rows="2" maxlength="500" placeholder="例如：有哪些关于 SQL Server 的教程？ / 叶片气孔实验是怎么做的？" aria-label="RAG 问题"></textarea>
+      <div class="form-row" style="margin-top:10px">
+        <select class="select" id="ragTopK" aria-label="引用数量">
+          <option value="1">引用 Top 1</option>
+          <option value="3" selected>引用 Top 3</option>
+          <option value="5">引用 Top 5</option>
+        </select>
+        <button class="btn-primary" id="ragBtn" type="submit">提问</button>
+        <span class="hint" id="ragHint" hidden style="margin:0"></span>
+      </div>
+    </form>
+    <div id="ragOutput" hidden>
+      <div class="meta-line" id="ragMeta"></div>
+      <pre class="rag-answer" id="ragAnswer"></pre>
+      <div class="citations" id="ragCitations"></div>
+    </div>
+  </section>
+
+  <!-- ================= 任务队列 ================= -->
+  <section class="panel" aria-labelledby="tasksTitle">
+    <div class="panel-head">
+      <div>
+        <span class="panel-kicker">03 / IN-DB INTELLIGENCE</span>
+        <h2 id="tasksTitle">库内智能任务队列</h2>
+        <p>写入视频时由触发器自动投递向量化 / 自动标签任务；Worker 原子认领任务、回写向量与标签、失败回滚并记录审计。可通过下方按钮手动消费。</p>
+      </div>
+      <div class="panel-actions">
+        <span class="worker-result" id="workerResult"></span>
+        <button class="btn-ghost btn-sm" id="reindexBtn" type="button">重扫缺失向量</button>
+        <button class="btn-primary btn-sm" id="runWorkerBtn" type="button">运行待处理任务</button>
+      </div>
+    </div>
+    <p class="hint" id="tasksHint" hidden></p>
+    <div class="table-wrap list-scroll" id="tasksWrap" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">任务</th><th scope="col">视频</th><th scope="col">类型</th><th scope="col">状态</th>
+            <th scope="col">重试</th><th scope="col">结果 / 错误</th><th scope="col">最近更新</th>
+          </tr>
+        </thead>
+        <tbody id="taskRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 智能体记忆 ================= -->
+  <section class="panel" aria-labelledby="memoriesTitle">
+    <div class="panel-head">
+      <div>
+        <span class="panel-kicker">04 / AGENT MEMORY</span>
+        <h2 id="memoriesTitle">智能体版本化记忆</h2>
+        <p>同一 <code>memory_key + scope + owner</code> 形成版本链：新版本写入时旧版本自动停用；回滚会生成新的活跃版本，历史全程保留并写审计日志。</p>
+      </div>
+    </div>
+    <form id="memoryForm">
+      <div class="form-grid">
+        <div class="field"><label for="memoryKey">记忆键 memory_key</label><input class="input" id="memoryKey" type="text" maxlength="120" placeholder="例如：presentation_pref" autocomplete="off"></div>
+        <div class="field"><label for="memoryScope">范围 scope</label>
+          <select class="select" id="memoryScope">
+            <option value="shared" selected>shared 共享</option>
+            <option value="user">user 个人</option>
+            <option value="system">system 系统</option>
+          </select>
+        </div>
+        <div class="field"><label for="memoryType">类型 memory_type</label>
+          <select class="select" id="memoryType">
+            <option value="preference" selected>preference 偏好</option>
+            <option value="fact">fact 事实</option>
+            <option value="episode">episode 事件</option>
+            <option value="clip_recipe">clip_recipe 剪辑配方</option>
+          </select>
+        </div>
+        <div class="field"><label for="memoryOwner">owner_user_id <span>scope=user 时必填</span></label><input class="input" id="memoryOwner" type="number" min="1" step="1" placeholder="可选"></div>
+        <div class="field memory-content-field"><label for="memoryContent">记忆内容 content</label><textarea class="textarea" id="memoryContent" rows="2" maxlength="4000" placeholder="例如：用户喜欢春季植物实验类视频，偏好带字幕的讲解。"></textarea></div>
+      </div>
+      <div class="form-actions"><button class="btn-primary" id="memoryBtn" type="submit">保存记忆</button><span class="hint" style="margin:0">同一记忆键再次保存会自动生成新版本。</span></div>
+    </form>
+
+    <div class="memory-toolbar">
+      <label class="check-label"><input type="checkbox" id="memoryHistory" checked> 显示历史版本（含已停用）</label>
+      <button class="btn-ghost btn-sm" id="refreshMemoriesBtn" type="button">刷新记忆</button>
+    </div>
+    <p class="hint" id="memoriesHint" hidden></p>
+    <div class="table-wrap list-scroll" id="memoriesWrap" hidden style="margin-top:12px">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">ID</th><th scope="col">记忆键</th><th scope="col">版本</th><th scope="col">范围 / 类型</th>
+            <th scope="col">内容</th><th scope="col">来源 / 所有者</th><th scope="col">创建时间</th><th scope="col">操作</th>
+          </tr>
+        </thead>
+        <tbody id="memoryRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 可观测 ================= -->
+  <section class="panel" aria-labelledby="obsTitle">
+    <div class="panel-head">
+      <div>
+        <span class="panel-kicker">05 / OBSERVABILITY</span>
+        <h2 id="obsTitle">自治优化与审计</h2>
+        <p>低分反馈与慢查询会自动沉淀为优化经验；每次检索、RAG、Worker、记忆操作都写入 <code>ai_audit_log</code>，可按 trace_id 追溯。</p>
+      </div>
+      <div class="panel-actions"><button class="btn-ghost btn-sm" id="refreshAuditsBtn" type="button">刷新审计</button></div>
+    </div>
+    <div class="tips-list" id="tipsList"></div>
+    <p class="hint" id="auditsHint" hidden></p>
+    <div class="table-wrap list-scroll" id="auditsWrap" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">时间</th><th scope="col">动作</th><th scope="col">Trace</th><th scope="col">查询 / 对象</th>
+            <th scope="col">延迟</th><th scope="col">缓存</th><th scope="col">反馈</th>
+          </tr>
+        </thead>
+        <tbody id="auditRows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <span><strong>映集</strong> · AI 原生增强版 v3.0</span>
+  <span>AI LAB · FastAPI · SQL Server · 离线向量 / OpenAI 兼容 Embedding</span>
+</footer>
+
+<div class="toast-root" id="toastRoot" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const API = "/api";
+  const $ = (id) => document.getElementById(id);
+  const state = { lastTrace: "" };
+
+  function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function setHint(id, message, isError) {
+    const node = $(id);
+    if (!node) return;
+    node.textContent = message || "";
+    node.hidden = !message;
+    node.classList.toggle("hint--error", Boolean(isError));
+  }
+
+  function fmtNum(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "—";
+    try { return new Intl.NumberFormat("zh-CN").format(n); } catch (e) { return String(n); }
+  }
+
+  function fmtScore(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toFixed(4) : "—";
+  }
+
+  function fmtMs(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toFixed(0) + " ms" : "—";
+  }
+
+  function fmtRate(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? (n * 100).toFixed(1) + "%" : "—";
+  }
+
+  function fmtTime(raw) {
+    return String(raw || "").replace("T", " ").slice(0, 19) || "—";
+  }
+
+  function truncate(text, maxLength) {
+    const value = String(text === undefined || text === null ? "" : text);
+    return value.length > maxLength ? value.slice(0, maxLength - 1) + "…" : value;
+  }
+
+  function showToast(message, type = "info") {
+    const toast = make("div", "toast toast--" + type, message);
+    toast.setAttribute("role", "status");
+    $("toastRoot").appendChild(toast);
+    while ($("toastRoot").children.length > 4) $("toastRoot").firstElementChild.remove();
+    window.setTimeout(() => toast.remove(), 4200);
+  }
+
+  function buildApiError(payload, status) {
+    if (payload) {
+      if (Array.isArray(payload.errors) && payload.errors.length) {
+        return payload.errors.map((item) => {
+          const field = item && item.field ? item.field : "参数";
+          const message = item && item.message ? item.message : "无效";
+          return field + "：" + message;
+        }).join("；");
+      }
+      if (typeof payload.detail === "string") return payload.detail;
+    }
+    return "请求失败（HTTP " + status + "）";
+  }
+
+  function friendlyError(error) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return "网络已断开，请检查网络连接后重试。";
+    if (error && error.name === "TimeoutError") return "请求超过 20 秒未响应，请检查后端服务。";
+    if (error && error.status) return "后端返回 HTTP " + error.status + "：" + (error.message || "未知错误");
+    if (error && error.message) return "无法完成请求：" + error.message;
+    return "无法连接到后端服务。";
+  }
+
+  async function requestJSON(url, options = {}) {
+    const externalSignal = options.signal;
+    let signal = externalSignal;
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      const timeoutSignal = AbortSignal.timeout(20000);
+      if (!externalSignal) signal = timeoutSignal;
+      else if (typeof AbortSignal.any === "function") signal = AbortSignal.any([externalSignal, timeoutSignal]);
+    }
+    try {
+      const response = await fetch(url, { ...options, signal });
+      const contentType = response.headers.get("content-type") || "";
+      let payload = null;
+      if (contentType.toLowerCase().includes("json")) {
+        payload = await response.json();
+      } else {
+        const text = await response.text();
+        payload = text ? { detail: text.slice(0, 500) } : null;
+      }
+      if (!response.ok) {
+        const error = new Error(buildApiError(payload, response.status));
+        error.status = response.status;
+        error.payload = payload;
+        throw error;
+      }
+      return payload;
+    } catch (error) {
+      if (!(error && error.name === "AbortError" && externalSignal && externalSignal.aborted)) {
+        console.error("[AI API] 请求失败 " + url, error);
+      }
+      throw error;
+    }
+  }
+
+  // ------------------------------ 标签 / 指标 ------------------------------
+  async function loadTags() {
+    try {
+      const data = await requestJSON(API + "/tags");
+      const select = $("semanticTag");
+      const current = select.value;
+      select.replaceChildren();
+      const all = make("option", "", "全部标签");
+      all.value = "";
+      select.appendChild(all);
+      (Array.isArray(data && data.tags) ? data.tags : []).forEach((tag) => {
+        const option = make("option", "", "# " + tag);
+        option.value = tag;
+        select.appendChild(option);
+      });
+      if (current && Array.from(select.options).some((option) => option.value === current)) select.value = current;
+    } catch (error) {
+      console.error("[AI] 加载标签失败", error);
+    }
+  }
+
+  function renderTips(tips) {
+    const list = $("tipsList");
+    list.replaceChildren();
+    if (!Array.isArray(tips) || !tips.length) {
+      list.appendChild(make("p", "hint", "暂无开放的自治优化建议。低分反馈或慢查询会自动沉淀到这里。"));
+      return;
+    }
+    tips.forEach((tip) => {
+      const item = make("div", "tip-item");
+      item.appendChild(make("span", "tip-badge", tip.category || "tip"));
+      const text = make("div", "tip-text");
+      text.appendChild(document.createTextNode(tip.recommendation || ""));
+      text.appendChild(make("small", "", "pattern: " + (tip.pattern_key || "—") + " · " + fmtTime(tip.created_at)));
+      item.appendChild(text);
+      list.appendChild(item);
+    });
+  }
+
+  async function loadDashboard() {
+    try {
+      const data = await requestJSON(API + "/observability/dashboard");
+      const s = data.summary || {};
+      $("metricVideos").textContent = fmtNum(s.total_videos);
+      $("metricEmbedded").textContent = fmtNum(s.embedded_videos);
+      $("metricMemories").textContent = fmtNum(s.active_memories);
+      $("metricPending").textContent = fmtNum(s.pending_tasks);
+      $("metricSearches").textContent = fmtNum(s.semantic_search_count);
+      $("metricLatency").textContent = Number.isFinite(Number(s.avg_search_latency_ms)) ? Number(s.avg_search_latency_ms).toFixed(1) + " ms" : "—";
+      $("metricPendingNote").textContent = "失败任务 " + fmtNum(s.failed_tasks) + " · 记忆版本 " + fmtNum(s.total_memory_versions);
+      $("metricCacheNote").textContent = "缓存命中 " + fmtRate(s.cache_hit_rate);
+      $("modelBadge").textContent = "Embedding · " + (data.model || "—");
+      renderTips(data.optimization_tips || []);
+      setHint("dashboardHint", "");
+    } catch (error) {
+      console.error("[AI] 加载指标失败", error);
+      setHint("dashboardHint", "指标加载失败：" + friendlyError(error) + "（请确认已执行 db_setup_ai.sql）", true);
+      ["metricVideos", "metricEmbedded", "metricMemories", "metricPending", "metricSearches", "metricLatency"].forEach((id) => { $(id).textContent = "—"; });
+    }
+  }
+
+  // ------------------------------ 语义检索 ------------------------------
+  function renderSemanticMeta(data, count) {
+    state.lastTrace = data.trace_id || "";
+    $("semanticMetaText").textContent =
+      "trace " + (data.trace_id || "—") + " · 模型 " + (data.model || "—") +
+      " · " + (data.cache_hit ? "缓存命中" : "实时计算") +
+      " · " + fmtMs(data.latency_ms) + " · 返回 " + count + " 条";
+    $("feedbackMsg").textContent = "";
+    document.querySelectorAll(".fb-btn").forEach((btn) => { btn.disabled = false; });
+    $("semanticMeta").hidden = false;
+  }
+
+  function renderSemanticResults(items) {
+    const list = $("semanticResults");
+    list.replaceChildren();
+    if (!items.length) {
+      setHint("semanticHint", "没有找到语义相关的视频，可以换个说法或先运行 Worker 生成向量。", false);
+      return;
+    }
+    setHint("semanticHint", "");
+    items.forEach((item) => {
+      const card = make("article", "result-item");
+      const head = make("div", "result-head");
+      const link = make("a", "result-title", item.title || "未命名视频");
+      link.href = "/player.html?id=" + encodeURIComponent(String(item.video_id));
+      head.appendChild(link);
+      head.appendChild(make("span", "score-pill", "相关度 " + fmtScore(item.score)));
+      card.appendChild(head);
+      card.appendChild(make("p", "result-reason", item.matched_reason || "综合候选召回"));
+      if (item.description) card.appendChild(make("p", "result-desc", item.description));
+
+      const foot = make("div", "result-foot");
+      const tagsWrap = make("div", "mini-tags");
+      const tags = String(item.tags || "").split(",").map((tag) => tag.trim()).filter(Boolean);
+      if (tags.length) {
+        tags.slice(0, 6).forEach((tag, index) => tagsWrap.appendChild(make("span", "mini-tag" + (index === 0 ? " mini-tag--hot" : ""), "# " + tag)));
+      } else {
+        tagsWrap.appendChild(make("span", "mini-tag", "未分类"));
+      }
+      const bd = item.score_breakdown || {};
+      const bits = make("span", "score-bits",
+        "向量 " + fmtScore(bd.vector) + " · 词法 " + fmtScore(bd.lexical) + " · 片段 " + fmtScore(bd.chunk) +
+        " · RRF " + fmtScore(bd.rrf) + " · 来源 " + (item.uploader || "—"));
+      foot.appendChild(tagsWrap);
+      foot.appendChild(bits);
+      card.appendChild(foot);
+      list.appendChild(card);
+    });
+  }
+
+  async function handleSemanticSubmit(event) {
+    event.preventDefault();
+    const q = $("semanticQ").value.trim();
+    if (!q) {
+      setHint("semanticHint", "请输入要检索的内容。", true);
+      $("semanticQ").focus();
+      return;
+    }
+    const btn = $("semanticBtn");
+    btn.disabled = true;
+    const oldText = btn.textContent;
+    btn.textContent = "检索中…";
+    $("semanticMeta").hidden = true;
+    setHint("semanticHint", "正在计算向量并混合检索…", false);
+    $("semanticResults").replaceChildren();
+
+    const params = new URLSearchParams();
+    params.set("q", q);
+    params.set("limit", $("semanticLimit").value);
+    const tag = $("semanticTag").value;
+    if (tag) params.set("tag", tag);
+
+    try {
+      const data = await requestJSON(API + "/search/semantic?" + params.toString());
+      const items = Array.isArray(data && data.items) ? data.items : [];
+      renderSemanticMeta(data, items.length);
+      renderSemanticResults(items);
+    } catch (error) {
+      console.error("[AI] 语义检索失败", error);
+      setHint("semanticHint", "语义检索失败：" + friendlyError(error), true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  }
+
+  async function submitFeedback(score) {
+    const trace = state.lastTrace;
+    if (!trace) {
+      showToast("请先执行一次语义检索", "warn");
+      return;
+    }
+    document.querySelectorAll(".fb-btn").forEach((btn) => { btn.disabled = true; });
+    try {
+      await requestJSON(API + "/observability/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trace_id: trace, score: Number(score), comment: "来自 AI 实验室页面的反馈" })
+      });
+      $("feedbackMsg").textContent = "已记录 " + score + " 分，感谢反馈";
+      showToast("反馈已记录", "success");
+      loadDashboard();
+      loadAudits();
+    } catch (error) {
+      document.querySelectorAll(".fb-btn").forEach((btn) => { btn.disabled = false; });
+      showToast("反馈失败：" + friendlyError(error), "warn");
+    }
+  }
+
+  // ------------------------------ RAG ------------------------------
+  function renderRag(data) {
+    $("ragOutput").hidden = false;
+    $("ragMeta").textContent = "trace " + (data.trace_id || "—") + " · 模型 " + (data.model || "—") + " · " + fmtMs(data.latency_ms);
+    $("ragAnswer").textContent = data.answer || "（无答案）";
+    const cites = $("ragCitations");
+    cites.replaceChildren();
+    const list = Array.isArray(data && data.citations) ? data.citations : [];
+    if (!list.length) {
+      cites.appendChild(make("p", "hint", "暂无引用来源。"));
+      return;
+    }
+    list.forEach((cite, index) => {
+      const link = make("a", "cite");
+      link.href = cite.url || ("/player.html?id=" + encodeURIComponent(String(cite.video_id)));
+      link.appendChild(make("span", "cite-title", (index + 1) + ". 《" + (cite.title || "未命名视频") + "》"));
+      link.appendChild(make("p", "cite-snippet", cite.snippet || "暂无摘要"));
+      link.appendChild(make("span", "cite-meta", "相关度 " + fmtScore(cite.score) + " · " + (cite.reason || "") + " · " + (cite.url || "")));
+      cites.appendChild(link);
+    });
+  }
+
+  async function handleRagSubmit(event) {
+    event.preventDefault();
+    const question = $("ragQuestion").value.trim();
+    if (!question) {
+      setHint("ragHint", "请输入问题。", true);
+      $("ragQuestion").focus();
+      return;
+    }
+    const btn = $("ragBtn");
+    btn.disabled = true;
+    const oldText = btn.textContent;
+    btn.textContent = "检索生成中…";
+    setHint("ragHint", "正在检索相关视频与片段…", false);
+    $("ragOutput").hidden = true;
+    try {
+      const data = await requestJSON(API + "/rag/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, top_k: Number($("ragTopK").value) })
+      });
+      setHint("ragHint", "");
+      renderRag(data);
+      loadDashboard();
+      loadAudits();
+    } catch (error) {
+      console.error("[AI] RAG 失败", error);
+      setHint("ragHint", "问答失败：" + friendlyError(error), true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  }
+
+  // ------------------------------ 任务队列 ------------------------------
+  function statusBadge(status) {
+    const text = String(status || "unknown");
+    return make("span", "status status--" + text, text);
+  }
+
+  async function loadTasks() {
+    try {
+      const data = await requestJSON(API + "/ai/tasks?limit=20");
+      const items = Array.isArray(data && data.items) ? data.items : [];
+      const tbody = $("taskRows");
+      tbody.replaceChildren();
+      if (!items.length) {
+        $("tasksWrap").hidden = true;
+        setHint("tasksHint", "暂无 AI 任务。上传视频（后台或 /api/videos/ai）后会自动入队。", false);
+        return;
+      }
+      setHint("tasksHint", "");
+      $("tasksWrap").hidden = false;
+      items.forEach((task) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(make("td", "cell-nowrap mono", "#" + task.task_id));
+        const videoCell = document.createElement("td");
+        const videoLink = make("a", "", "#" + task.video_id);
+        videoLink.href = "/player.html?id=" + encodeURIComponent(String(task.video_id));
+        videoCell.appendChild(videoLink);
+        tr.appendChild(videoCell);
+        tr.appendChild(make("td", "cell-nowrap mono", task.task_type || "—"));
+        const statusCell = document.createElement("td");
+        statusCell.appendChild(statusBadge(task.status));
+        tr.appendChild(statusCell);
+        tr.appendChild(make("td", "cell-nowrap", task.retry_count));
+        let summary = "—";
+        if (task.error_message) summary = task.error_message;
+        else if (task.result) { try { summary = JSON.stringify(task.result); } catch (e) { summary = String(task.result); } }
+        tr.appendChild(make("td", "mono", truncate(summary, 140)));
+        tr.appendChild(make("td", "cell-nowrap", fmtTime(task.updated_at)));
+        tbody.appendChild(tr);
+      });
+    } catch (error) {
+      $("tasksWrap").hidden = true;
+      setHint("tasksHint", "任务加载失败：" + friendlyError(error), true);
+    }
+  }
+
+  async function runWorker() {
+    const btn = $("runWorkerBtn");
+    btn.disabled = true;
+    const oldText = btn.textContent;
+    btn.textContent = "正在处理…";
+    try {
+      const r = await requestJSON(API + "/ai/worker/run?limit=50", { method: "POST" });
+      $("workerResult").textContent = "认领 " + r.claimed + " · 成功 " + r.succeeded + " · 失败 " + r.failed + " · 恢复僵死 " + (r.recovered_stale || 0);
+      showToast("Worker 运行完成：成功 " + r.succeeded + "，失败 " + r.failed, r.failed ? "warn" : "success");
+      await Promise.all([loadTasks(), loadDashboard(), loadAudits()]);
+    } catch (error) {
+      console.error("[AI] Worker 失败", error);
+      showToast("Worker 运行失败：" + friendlyError(error), "warn");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  }
+
+  async function reindex() {
+    const btn = $("reindexBtn");
+    btn.disabled = true;
+    const oldText = btn.textContent;
+    btn.textContent = "排队中…";
+    try {
+      const r = await requestJSON(API + "/ai/reindex?force=false", { method: "POST" });
+      $("workerResult").textContent = "重新索引已排队：视频 " + r.enqueued_videos + " · 片段 " + r.enqueued_chunks + " · 模型 " + r.model;
+      showToast("已为缺失向量重新排队：" + r.enqueued_videos + " 个视频 / " + r.enqueued_chunks + " 个片段", "success");
+      await Promise.all([loadTasks(), loadDashboard()]);
+    } catch (error) {
+      console.error("[AI] 重新索引失败", error);
+      showToast("重新索引失败：" + friendlyError(error), "warn");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  }
+
+  // ------------------------------ 智能体记忆 ------------------------------
+  async function loadMemories() {
+    const includeHistory = $("memoryHistory").checked;
+    try {
+      const params = new URLSearchParams();
+      params.set("include_history", includeHistory ? "true" : "false");
+      params.set("limit", "100");
+      const data = await requestJSON(API + "/memories?" + params.toString());
+      const items = Array.isArray(data && data.items) ? data.items : [];
+      const tbody = $("memoryRows");
+      tbody.replaceChildren();
+      if (!items.length) {
+        $("memoriesWrap").hidden = true;
+        setHint("memoriesHint", includeHistory ? "暂无记忆，先在上方保存一条吧。" : "暂无活跃记忆。", false);
+        return;
+      }
+      setHint("memoriesHint", "");
+      $("memoriesWrap").hidden = false;
+      items.forEach((m) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(make("td", "cell-nowrap mono", "#" + m.memory_id));
+        tr.appendChild(make("td", "mono", m.memory_key || "—"));
+        const verCell = document.createElement("td");
+        verCell.className = "cell-nowrap";
+        verCell.appendChild(make("span", "status " + (m.is_active ? "status--active" : "status--history"), "v" + m.version + (m.is_active ? " 活跃" : " 历史")));
+        tr.appendChild(verCell);
+        tr.appendChild(make("td", "cell-nowrap", (m.scope || "—") + " / " + (m.memory_type || "—")));
+        tr.appendChild(make("td", "cell-content", m.content || "—"));
+        const sourceCell = document.createElement("td");
+        sourceCell.className = "cell-nowrap";
+        sourceCell.textContent = (m.source_video_id ? "视频 #" + m.source_video_id : "无来源视频") + " · owner " + (m.owner_user_id === null || m.owner_user_id === undefined ? "—" : m.owner_user_id);
+        tr.appendChild(sourceCell);
+        tr.appendChild(make("td", "cell-nowrap", fmtTime(m.created_at)));
+        const actionCell = document.createElement("td");
+        actionCell.className = "cell-nowrap";
+        if (m.is_active) {
+          actionCell.appendChild(make("span", "muted", "当前版本"));
+        } else {
+          const btn = make("button", "btn-ghost btn-sm", "回滚到此版本");
+          btn.type = "button";
+          btn.addEventListener("click", () => rollbackMemory(m));
+          actionCell.appendChild(btn);
+        }
+        tr.appendChild(actionCell);
+        tbody.appendChild(tr);
+      });
+    } catch (error) {
+      $("memoriesWrap").hidden = true;
+      setHint("memoriesHint", "记忆加载失败：" + friendlyError(error), true);
+    }
+  }
+
+  async function handleMemorySubmit(event) {
+    event.preventDefault();
+    const key = $("memoryKey").value.trim();
+    const content = $("memoryContent").value.trim();
+    if (!key) { showToast("请填写记忆键 memory_key", "warn"); $("memoryKey").focus(); return; }
+    if (!content) { showToast("请填写记忆内容 content", "warn"); $("memoryContent").focus(); return; }
+    const payload = {
+      memory_key: key,
+      scope: $("memoryScope").value,
+      memory_type: $("memoryType").value,
+      content
+    };
+    const ownerRaw = $("memoryOwner").value.trim();
+    if (ownerRaw) {
+      const owner = Number(ownerRaw);
+      if (!Number.isInteger(owner) || owner < 1) { showToast("owner_user_id 必须是正整数", "warn"); return; }
+      payload.owner_user_id = owner;
+    }
+    const btn = $("memoryBtn");
+    btn.disabled = true;
+    const oldText = btn.textContent;
+    btn.textContent = "保存中…";
+    try {
+      const data = await requestJSON(API + "/memories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      showToast("记忆已保存：v" + data.version + "（memory_id=" + data.memory_id + "）", "success");
+      $("memoryContent").value = "";
+      await Promise.all([loadMemories(), loadDashboard(), loadAudits()]);
+    } catch (error) {
+      console.error("[AI] 保存记忆失败", error);
+      showToast("保存记忆失败：" + friendlyError(error), "warn");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  }
+
+  async function rollbackMemory(memory) {
+    if (!window.confirm("确定回滚到 v" + memory.version + "（memory_id=" + memory.memory_id + "）吗？将生成一个新的活跃版本，历史不会丢失。")) return;
+    try {
+      const data = await requestJSON(API + "/memories/" + encodeURIComponent(String(memory.memory_id)) + "/rollback", { method: "POST" });
+      showToast("已回滚生成 v" + data.new_version + "（memory_id=" + data.new_memory_id + "）", "success");
+      await Promise.all([loadMemories(), loadDashboard(), loadAudits()]);
+    } catch (error) {
+      console.error("[AI] 回滚记忆失败", error);
+      showToast("回滚失败：" + friendlyError(error), "warn");
+    }
+  }
+
+  // ------------------------------ 审计 ------------------------------
+  async function loadAudits() {
+    try {
+      const data = await requestJSON(API + "/observability/audits?limit=20");
+      const items = Array.isArray(data && data.items) ? data.items : [];
+      const tbody = $("auditRows");
+      tbody.replaceChildren();
+      if (!items.length) {
+        $("auditsWrap").hidden = true;
+        setHint("auditsHint", "暂无审计记录。", false);
+        return;
+      }
+      setHint("auditsHint", "");
+      $("auditsWrap").hidden = false;
+      items.forEach((a) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(make("td", "cell-nowrap", fmtTime(a.created_at)));
+        tr.appendChild(make("td", "cell-nowrap mono", a.action_type || "—"));
+        tr.appendChild(make("td", "cell-nowrap mono", truncate(a.trace_id || "—", 18)));
+        tr.appendChild(make("td", "cell-content", a.query_text || "—"));
+        tr.appendChild(make("td", "cell-nowrap", fmtMs(a.latency_ms)));
+        tr.appendChild(make("td", "cell-nowrap", a.cache_hit ? "命中" : "—"));
+        tr.appendChild(make("td", "cell-nowrap", a.user_feedback_score ? "★ " + a.user_feedback_score : "—"));
+        tbody.appendChild(tr);
+      });
+    } catch (error) {
+      $("auditsWrap").hidden = true;
+      setHint("auditsHint", "审计加载失败：" + friendlyError(error), true);
+    }
+  }
+
+  async function refreshAll() {
+    await Promise.all([loadDashboard(), loadTasks(), loadMemories(), loadAudits()]);
+  }
+
+  // ------------------------------ 事件 / 初始化 ------------------------------
+  $("semanticForm").addEventListener("submit", handleSemanticSubmit);
+  $("ragForm").addEventListener("submit", handleRagSubmit);
+  $("memoryForm").addEventListener("submit", handleMemorySubmit);
+  $("runWorkerBtn").addEventListener("click", runWorker);
+  $("reindexBtn").addEventListener("click", reindex);
+  $("refreshMemoriesBtn").addEventListener("click", loadMemories);
+  $("memoryHistory").addEventListener("change", loadMemories);
+  $("refreshAuditsBtn").addEventListener("click", loadAudits);
+  $("refreshAllBtn").addEventListener("click", async () => {
+    await refreshAll();
+    showToast("已刷新指标、任务、记忆与审计", "success");
+  });
+  document.querySelectorAll(".fb-btn").forEach((button) => {
+    button.addEventListener("click", () => submitFeedback(button.dataset.score));
+  });
+
+  window.addEventListener("scroll", () => {
+    $("siteHeader").classList.toggle("scrolled", window.scrollY > 8);
+  }, { passive: true });
+
+  window.addEventListener("unhandledrejection", (event) => {
+    if (event.reason && event.reason.name === "AbortError") return;
+    console.error("[AI] 未处理异常", event.reason);
+  });
+
+  loadTags();
+  refreshAll();
+})();
+</script>
+</body>
+</html>

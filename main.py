@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-映集 · 视频数据管理系统 Web API（整合版）
-==========================================
+映集 · 视频数据管理系统 Web API（AI 增强整合版 v3.0）
+====================================================
 
 依赖安装：
     pip install -r requirements.txt        # fastapi uvicorn pyodbc
 
 数据库准备（PowerShell）：
     sqlcmd -S localhost\\SQLEXPRESS -E -d master -i db_setup.sql -f 65001 -b
-    sqlcmd -S localhost\\SQLEXPRESS -E -d master -i seed_data.sql -f 65001 -b   # 可选：全新库的示例数据
+    sqlcmd -S localhost\\SQLEXPRESS -E -d master -i db_setup_ai.sql -f 65001 -b  # AI 增强对象（可选）
+    sqlcmd -S localhost\\SQLEXPRESS -E -d master -i seed_data.sql -f 65001 -b   # 可选：示例数据
 
 启动：
     python main.py
@@ -32,22 +33,30 @@
     index.html   发现页（搜索 / 标签筛选 / 加载更多）
     player.html  播放页（详情 / 多标签 / 简介）
     admin.html   内容控制台（添加 / 删除 / 概览）
+    ai.html      AI 实验室（语义检索 / RAG / 任务队列 / 记忆 / 可观测）
+
+AI 增强（路由实现见 ai_routes.py，需先执行 db_setup_ai.sql）：
+    GET  /api/search/semantic      混合语义检索（词法 + 向量 + 片段 + RRF）
+    POST /api/rag/ask              抽取式 RAG（带片段摘录与视频引用）
+    POST /api/videos/ai            写入视频 + 字幕片段并触发 AI 任务
+    POST /api/ai/worker/run        手动消费 AI 任务队列
+    POST /api/ai/reindex           重新排队缺失向量
+    GET/POST /api/memories ...     版本化智能体记忆与回滚
+    GET  /api/observability/...    指标、审计与反馈
 
 说明：
     1. 所有外部输入都通过 pyodbc 参数占位符 ? 传入，绝不拼接 SQL 值。
     2. 分页使用 ROW_NUMBER()，兼容 SQL Server 2008+。
-    3. 静态资源只暴露 index/admin/player 三个页面与 /videos 目录，不暴露源码与 SQL 文件。
+    3. 静态资源只暴露 index/admin/player/ai 四个页面与 /videos 目录，不暴露源码与 SQL 文件。
 """
 
 from __future__ import annotations
 
 import logging
 import os
-import re
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
-from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Path as ApiPath, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -66,6 +75,18 @@ from database import (
     open_connection,
     safe_error,
 )
+from validators import split_tag_names, validate_media_url
+
+try:  # AI 路由为可选模块：基础功能不依赖 AI 数据表
+    from ai_routes import invalidate_search_cache, router as ai_router
+except Exception as _ai_import_error:  # pragma: no cover
+    ai_router = None
+    _AI_IMPORT_ERROR = str(_ai_import_error)
+
+    def invalidate_search_cache(cursor: Any) -> None:  # type: ignore[misc]
+        return None
+else:
+    _AI_IMPORT_ERROR = ""
 
 BASE_DIR = Path(__file__).resolve().parent
 VIDEOS_DIR = BASE_DIR / "videos"
@@ -85,9 +106,13 @@ logger = logging.getLogger("video_api")
 # 应用与中间件
 # ---------------------------------------------------------------------------
 app = FastAPI(
-    title="映集 · 视频数据管理系统 Web API",
-    version="2.0.0",
-    description="基于 SQL Server 四表模型（user / video / tag / video_tag）的视频列表、详情、新增、删除、标签与统计接口。",
+    title="映集 · 视频数据管理系统 Web API（AI 增强版）",
+    version="3.0.0",
+    description=(
+        "基于 SQL Server 四表模型（user / video / tag / video_tag）的视频管理接口，"
+        "并在同一服务中集成语义检索、混合重排、RAG 片段问答、AI 任务队列、"
+        "智能体版本化记忆与自治可观测能力。"
+    ),
 )
 
 # allow_credentials 不能与 allow_origins=["*"] 同时启用
@@ -196,61 +221,6 @@ def _extract_created_video_id(cursor: Any) -> Optional[int]:
         except Exception:
             break
     return None
-
-
-# ---------------------------------------------------------------------------
-# 输入校验
-# ---------------------------------------------------------------------------
-_TAG_SPLIT_RE = re.compile(r"[,，、;；\n\r]+")
-MAX_TAGS_PER_VIDEO = 20
-MAX_TAG_LENGTH = 50
-
-
-def split_tag_names(raw: Optional[str]) -> List[str]:
-    """把逗号/顿号/分号分隔的标签字符串拆成去重后的标签名列表。"""
-    if not raw:
-        return []
-    names: List[str] = []
-    seen = set()
-    for piece in _TAG_SPLIT_RE.split(str(raw)):
-        name = " ".join(piece.split())
-        if not name:
-            continue
-        if len(name) > MAX_TAG_LENGTH:
-            raise ValueError(f"单个标签不能超过 {MAX_TAG_LENGTH} 个字符")
-        key = name.casefold()
-        if key in seen:
-            continue
-        seen.add(key)
-        names.append(name)
-    if len(names) > MAX_TAGS_PER_VIDEO:
-        raise ValueError(f"一条视频最多添加 {MAX_TAGS_PER_VIDEO} 个标签")
-    return names
-
-
-def validate_media_url(value: str) -> str:
-    """允许 http(s) 地址，或以单个 / 开头的站内地址（如 /videos/demo.mp4）。"""
-    value = (value or "").strip()
-    if not value:
-        raise ValueError("url 不能为空")
-    if any(ch.isspace() for ch in value):
-        raise ValueError("url 不能包含空白字符")
-    if value.startswith("/"):
-        if value.startswith("//") or ".." in value or "\\" in value:
-            raise ValueError("站内地址必须以单个 / 开头，且不能包含 .. 或反斜杠")
-        return value
-    parsed = urlparse(value)
-    try:
-        parsed.port  # 端口非法时 urlparse 会在访问 port 时抛 ValueError
-    except ValueError:
-        raise ValueError("url 端口必须是 1-65535 的整数")
-    if (
-        parsed.scheme.lower() not in {"http", "https"}
-        or not parsed.netloc
-        or not parsed.hostname
-    ):
-        raise ValueError("url 必须是有效的 http(s):// 地址，或以 / 开头的站内地址")
-    return value
 
 
 class VideoCreate(BaseModel):
@@ -572,6 +542,7 @@ def create_video(payload: VideoCreate) -> Dict[str, Any]:
                     ),
                 )
                 new_video_id = _extract_created_video_id(cursor)
+                invalidate_search_cache(cursor)
             conn.commit()
     except HTTPException:
         raise
@@ -599,6 +570,7 @@ def delete_video(video_id: int = ApiPath(..., ge=1, description="视频 ID")) ->
                 if cursor.fetchone() is None:
                     raise HTTPException(status_code=404, detail=f"视频不存在：id={video_id}")
                 cursor.execute("DELETE FROM dbo.video WHERE video_id = ?", (video_id,))
+                invalidate_search_cache(cursor)
             conn.commit()
     except HTTPException:
         raise
@@ -627,6 +599,13 @@ def health_check() -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# AI 增强路由（语义检索 / RAG / 任务队列 / 记忆 / 可观测）
+# ---------------------------------------------------------------------------
+if ai_router is not None:
+    app.include_router(ai_router)
+
+
+# ---------------------------------------------------------------------------
 # 前端页面与本地视频静态资源
 # ---------------------------------------------------------------------------
 def _page(filename: str) -> FileResponse:
@@ -649,6 +628,11 @@ def index_page_alias() -> FileResponse:
 @app.get("/admin.html", include_in_schema=False)
 def admin_page() -> FileResponse:
     return _page("admin.html")
+
+
+@app.get("/ai.html", include_in_schema=False)
+def ai_page() -> FileResponse:
+    return _page("ai.html")
 
 
 @app.get("/player.html", include_in_schema=False)
